@@ -1,3 +1,5 @@
+import { avisarSeDono } from "./push";
+
 const REQUEST_TIMEOUT_MS = 10_000;
 
 async function evolutionFetch(url: string, init: RequestInit): Promise<Response> {
@@ -114,6 +116,8 @@ export async function sendTextWithTyping(
   }
 
   await sendWhatsAppMessage(evolutionUrl, evolutionApiKey, instanceId, phone, text);
+  // Para o dono, também apita no celular (o WhatsApp fica mudo na conversa consigo mesmo).
+  void avisarSeDono(phone, text);
 }
 
 export interface MediaBase64Result {

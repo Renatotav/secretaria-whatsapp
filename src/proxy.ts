@@ -5,8 +5,8 @@ import { SESSION_COOKIE, personalGen, verifySessionToken } from "@/lib/session-t
 // /api/work/ingest e /api/work/ext/*: extensão do trabalho, protegidas por chave própria (não pelo login).
 // /api/scooter/charge: programinha do notebook (tomada da scooter), também com chave própria.
 // /api/aircon/oauth: a Samsung volta aqui depois de autorizar a chave permanente (protegida pelo state).
-// /manifest.webmanifest e /icons/: o celular lê antes do login para instalar o painel como app.
-const PUBLIC_PATHS = ["/login", "/api/auth", "/api/webhook", "/api/work/ingest", "/api/work/ext/", "/api/scooter/charge", "/api/aircon/oauth", "/api/strava/oauth", "/api/scooter/status", "/api/scooter/command", "/api/presence", "/api/alexa/skill", "/api/mcp", "/manifest.webmanifest", "/icons/"];
+// /manifest.webmanifest, /icons/ e /sw.js: o celular lê antes do login (instalar como app, receber avisos).
+const PUBLIC_PATHS = ["/login", "/api/auth", "/api/webhook", "/api/work/ingest", "/api/work/ext/", "/api/scooter/charge", "/api/aircon/oauth", "/api/strava/oauth", "/api/scooter/status", "/api/scooter/command", "/api/presence", "/api/alexa/skill", "/api/mcp", "/manifest.webmanifest", "/icons/", "/sw.js"];
 
 const PERSONAL_PATHS = ["/treino", "/corpo", "/api/treino", "/api/corpo", "/api/painel/ask"];
 

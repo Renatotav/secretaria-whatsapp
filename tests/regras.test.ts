@@ -869,3 +869,12 @@ test("Login do personal: cookie dele nunca vale como o do dono e não aceita adu
   assert.equal(await personalGen(await createSessionToken()), null);
   assert.equal(await personalGen(p.replace(/^p\d+/, "p1")), null);
 });
+
+test("Aviso no celular: tira as marcas do WhatsApp e usa a 1ª linha como título (29/11)", async () => {
+  const { textoDoAviso } = await import("../src/lib/push");
+  assert.deepEqual(textoDoAviso("🌙 Como terminou seu dia? Nota de *1 a 5*.\nE hoje: _O que te deu energia?_\n\nEscreve do seu jeito."), {
+    titulo: "🌙 Como terminou seu dia? Nota de 1 a 5.",
+    corpo: "E hoje: O que te deu energia? · Escreve do seu jeito.",
+  });
+  assert.equal(textoDoAviso("").titulo, "Secretária");
+});

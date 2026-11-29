@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AvisosCelular } from "../avisos-celular";
 
 type Item = { nivel: "ok" | "atencao" | "problema"; titulo: string; detalhe: string };
 
@@ -60,6 +61,8 @@ export default function MaisPage() {
           </span>
           <span aria-hidden style={{ fontSize: 18, color: "var(--text-muted)" }}>›</span>
         </Link>
+
+        <AvisosCelular />
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(150px, 100%), 1fr))", gap: 8 }}>
           {TELAS.map((t) => (
