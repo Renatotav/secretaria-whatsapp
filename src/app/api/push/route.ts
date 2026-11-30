@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAuthenticated } from "@/lib/auth";
 import { withErrorHandling } from "@/lib/api-handler";
+import { prisma } from "@/lib/prisma";
 import { avisarNoCelular, chavePublica, desinscrever, inscrever, inscricoes } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,9 @@ export const POST = withErrorHandling(async (request: Request) => {
   if (!(await isAuthenticated(request))) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   const body = await request.json().catch(() => ({}));
   if (body?.teste) {
-    const n = await avisarNoCelular("🔔 Teste da secretária\nSe você está vendo isto, os avisos chegam no celular.");
+    const cfg = await prisma.agentConfig.findFirst({ select: { ownerPhone: true } });
+    const zap = cfg?.ownerPhone ? `https://wa.me/${cfg.ownerPhone.replace(/\D/g, "")}` : undefined;
+    const n = await avisarNoCelular("🔔 Teste da secretária\nToque aqui para abrir a conversa no WhatsApp.", zap);
     return NextResponse.json({ enviados: n });
   }
   const origem = new URL(request.url).origin.replace(/^http:/, "https:");

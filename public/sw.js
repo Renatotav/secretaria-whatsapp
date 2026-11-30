@@ -1,4 +1,7 @@
 // Avisos da secretária no celular (Web Push). Mostra a notificação e, ao tocar, abre o painel.
+// Versão nova vale na hora (sem esperar o app ser fechado de tudo).
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener("push", (event) => {
   let d = { titulo: "Secretária", corpo: "", url: "/agenda" };
   try { d = { ...d, ...event.data.json() }; } catch {}

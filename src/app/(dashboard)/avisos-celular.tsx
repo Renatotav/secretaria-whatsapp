@@ -23,6 +23,7 @@ export function AvisosCelular() {
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return setEstado("sem-suporte");
       if (Notification.permission === "denied") return setEstado("bloqueado");
       const reg = await navigator.serviceWorker.getRegistration("/sw.js");
+      reg?.update().catch(() => {}); // pega a versão nova dos avisos (ex.: tocar abre o WhatsApp)
       setEstado((await reg?.pushManager.getSubscription()) ? "ligado" : "desligado");
     })().catch(() => setEstado("sem-suporte"));
   }, []);
