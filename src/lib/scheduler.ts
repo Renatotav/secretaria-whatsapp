@@ -16,7 +16,7 @@ import { stravaSync } from "./strava";
 import { sendInvoiceBuddyReminder } from "./invoice-buddy";
 import { dueContactReminders } from "./work-crm";
 import { classifyPendingGroups } from "./work-groups";
-import { odoReminder } from "./scooter";
+import { avisoMetadeScooter, odoReminder } from "./scooter";
 import { creditWarning } from "./ai-credit";
 import { billsDueSpeech, notifyOwner } from "./message-handlers";
 import { perguntarDiario } from "./diario-checkin";
@@ -350,6 +350,16 @@ export function startScheduler(): void {
           await falarPneus();
         } catch (err) {
           console.error("[alexa] aviso dos pneus falhou", err);
+        }
+      }
+
+      // Scooter abaixo da metade (30/11, pedido dele): confere às 7:00 e 18:00, avisa uma vez por carga.
+      if ((hhmm === "07:00" || hhmm === "18:00") && config.ownerPhone) {
+        try {
+          const aviso = await avisoMetadeScooter();
+          if (aviso) await notifyOwner(config, aviso);
+        } catch (err) {
+          console.error("[scooter] aviso da metade falhou", err);
         }
       }
 

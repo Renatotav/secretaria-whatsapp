@@ -12,6 +12,7 @@ type Dados = {
   whKm: number | null;
   rangeKm: number;
   safeKm: number;
+  bateriaPct: number | null;
   measured: number;
   kmSince: number | null;
   daysSince: number | null;
@@ -83,11 +84,11 @@ export default function ScooterPage() {
 function Painel({ d }: { d: Dados }) {
   const folga = d.kmSince != null ? d.safeKm - d.kmSince : null;
   const cor = folga == null ? "var(--text-muted)" : folga <= 0 ? "var(--danger)" : folga <= 8 ? "var(--warning)" : "var(--success)";
-  // Bateria estimada: a carga vai até o cheio, então sobra o que os km ainda não gastaram.
-  const pct = d.kmSince != null ? Math.max(0, Math.min(1, 1 - d.kmSince / d.rangeKm)) : null;
+  // Bateria estimada: a carga vai até o cheio; saem os km rodados e o que gastou parada.
+  const pct = d.bateriaPct;
   const ultima = d.cargas[0];
   // O topo mostra o máximo que ainda dá rodar; a folga (até a reserva de segurança) vira o aviso.
-  const restante = d.kmSince != null ? Math.max(0, d.rangeKm - d.kmSince) : null;
+  const restante = pct != null ? d.rangeKm * pct : null;
   const pneu = d.pneus[0];
 
   return (
@@ -126,8 +127,8 @@ function Painel({ d }: { d: Dados }) {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(130px, 100%), 1fr))", gap: 10, alignItems: "start" }}>
         <Kpi titulo="Consumo médio" valor={d.whKm ? `${n(d.whKm, 1)} Wh/km` : "—"} dica={d.whKm ? `${d.measured} ciclo(s) medido(s)` : "precisa de 2 cargas"}
           explica="Energia que cada carga repôs dividida pelos km rodados desde a carga anterior (das últimas 4 cargas). Já desconta a perda do carregador." />
-        <Kpi titulo="Autonomia" valor={`~${n(d.rangeKm)} km`} dica="bateria cheia até o corte"
-          explica={`Bateria de 2.304 Wh, usando 85% (a proteção corta antes do zero), dividida pelo consumo. Nunca passo de 60 km, o anunciado. Recarregar até ~${n(d.safeKm)} km (70%) deixa folga.`} />
+        <Kpi titulo="Autonomia" valor={`~${n(d.rangeKm)} km`} dica="bateria cheia, no seu uso"
+          explica="60 km é o que ela faz na prática com você (a conta das cargas dá ~75 km até zerar). Parada, gasta uns 43 Wh por dia, e isso já sai da bateria estimada. A secretária avisa quando passar da metade." />
         <Kpi titulo="Média por dia" valor={d.kmDia != null ? `${n(d.kmDia, 1)} km` : "—"} dica={d.kmDia != null ? `≈ ${n(d.kmDia * 7)} km por semana` : "poucos dias ainda"}
           explica="Km do primeiro ao último ODO, dividido pelos dias corridos — inclui fim de semana e dias parados." />
         <Kpi titulo="Custo a cada 100 km" valor={d.custoKm ? brl(d.custoKm * 100) : "—"} dica={`tarifa ${brl(d.price)}/kWh`}

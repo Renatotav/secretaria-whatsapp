@@ -20,8 +20,10 @@ const USABLE = 0.85;
 export const CHARGER_EFF = 0.88;
 /** Antes de ter dados: a estimativa dele (anunciado 60 km, ele acha ~45). */
 const DEFAULT_RANGE_KM = 45;
-/** Recarregar ao chegar nesta fração da autonomia estimada. */
-const SAFE_FRACTION = 0.7;
+/** Autonomia de verdade no uso dele (30/11/2026: "coloca então autonomia 60 km"; a conta dá ~75 até zerar). */
+export const AUTONOMIA_KM = 60;
+/** Avisar quando sobrar menos da metade (pedido dele, 30/11). */
+const SAFE_FRACTION = 0.5;
 /** Calibrar os pneus de quanto em quanto tempo (pedido dele). */
 /** Calibra no fim de semana (pedido dele): só lembra no sábado/domingo, com pelo menos estes dias desde a última. */
 const TIRE_MIN_DAYS = 5;
@@ -314,12 +316,16 @@ export async function scooterNumbers() {
   }
   const recent = cycles.slice(-4);
   const whKm = recent.length ? recent.reduce((s, c) => s + c.whKm * c.km, 0) / recent.reduce((s, c) => s + c.km, 0) : null;
-  // Nunca acima do anunciado (60 km): melhor errar para menos.
-  const rangeKm = whKm ? Math.min(60, (BATTERY_WH * USABLE) / whKm) : DEFAULT_RANGE_KM;
-  const safeKm = rangeKm * SAFE_FRACTION;
+  const rangeKm = AUTONOMIA_KM;
   const lastCharge = charges.at(-1) ?? null;
   const odoNow = [...logs].reverse().find((l) => l.odo !== null)?.odo ?? null;
   const kmSince = lastCharge?.odo != null && odoNow !== null ? Math.max(0, odoNow - lastCharge.odo) : null;
+  // Parada também gasta (~43 Wh/dia em 30/11): vira "km" gastos sem rodar, pela conta das cargas.
+  const calib = calibrarParada(charges);
+  const kmParada = calib && calib.whKm > 0 && lastCharge ? ((Date.now() - lastCharge.at.getTime()) / 86_400_000) * (calib.whDia / calib.whKm) : 0;
+  // Folga até a metade da bateria (quem lê faz safeKm - kmSince): já desconta o que gastou parada.
+  const safeKm = rangeKm * SAFE_FRACTION - kmParada;
+  const bateriaPct = kmSince != null ? Math.max(0, Math.min(1, 1 - (kmSince + kmParada) / rangeKm)) : null;
   const daysSince = lastCharge ? Math.floor((Date.now() - lastCharge.at.getTime()) / 86_400_000) : null;
   const lastReading = [...logs].reverse().find((l) => l.kind === "leitura") ?? null;
   const lastTire = [...logs].reverse().find((l) => l.kind === "pneu") ?? null;
@@ -332,7 +338,7 @@ export async function scooterNumbers() {
     .reduce((s, c) => s + (c.kwh ?? 0), 0);
   // Custo por km pelo que a TOMADA mediu (é o que aparece na conta de luz).
   const custoKm = whKm ? (whKm / CHARGER_EFF / 1000) * price : null;
-  return { whKm, rangeKm, safeKm, measured: recent.length, kmSince, daysSince, odoNow, lastCharge, lastReading, lastTire, tireDays, tireDue: tire.due, tireNext: tire.next, price, mesKwh, custoKm };
+  return { whKm, rangeKm, safeKm, bateriaPct, kmParada, measured: recent.length, kmSince, daysSince, odoNow, lastCharge, lastReading, lastTire, tireDays, tireDue: tire.due, tireNext: tire.next, price, mesKwh, custoKm };
 }
 
 export async function scooterStatus(short = false): Promise<string> {
@@ -344,8 +350,8 @@ export async function scooterStatus(short = false): Promise<string> {
     const icon = left <= 0 ? "🔴" : left <= 8 ? "🟡" : "🟢";
     lines.push(
       left <= 0
-        ? `${icon} *Recarregue hoje*: ${fmt(n.kmSince)} km desde a carga (o seguro é recarregar até ~${fmt(n.safeKm)} km).`
-        : `${icon} ${fmt(n.kmSince)} km desde a carga · recarregue até ~${fmt(n.safeKm)} km (folga de ${fmt(left)} km).`
+        ? `${icon} *Bateria abaixo da metade* (~${fmt((n.bateriaPct ?? 0) * 100)}%): ${fmt(n.kmSince)} km desde a carga. Carregue hoje.`
+        : `${icon} Bateria ~${fmt((n.bateriaPct ?? 1) * 100)}% · ${fmt(n.kmSince)} km desde a carga · folga de ${fmt(left)} km até a metade.`
     );
   } else if (!n.lastCharge) {
     lines.push("🔌 Ainda sem carga registrada: na próxima, manda *carreguei X kWh* (com o ODO, se lembrar).");
@@ -355,7 +361,7 @@ export async function scooterStatus(short = false): Promise<string> {
   if (!short) {
     lines.push(
       n.whKm
-        ? `⚡ Consumo real: ${fmt(n.whKm, 1)} Wh/km (${n.measured} ciclo(s)) → autonomia estimada ~${fmt(n.rangeKm)} km.`
+        ? `⚡ Autonomia: ~${fmt(n.rangeKm)} km com a bateria cheia (no seu uso). Parada, ela gasta um pouco por dia, e isso já entra na folga.`
         : `⚡ Autonomia: usando ~${DEFAULT_RANGE_KM} km (sua estimativa) até ter 2 cargas com kWh e ODO.`
     );
     if (n.custoKm) {
@@ -480,4 +486,15 @@ export async function odoReminder(): Promise<string | null> {
   if ((ja?.value as { id?: string } | null)?.id === carga.id) return null;
   await prisma.flowState.upsert({ where: { key }, create: { key, value: { id: carga.id } }, update: { value: { id: carga.id } } });
   return "🛵 A scooter carregou, mas não tenho o ODO desde a carga anterior. Manda o km do painel (ex: *scooter 101 km*) para a previsão de recarga ficar certa.";
+}
+
+/** Aviso proativo (30/11): uma vez por carga, quando a bateria estimada passa para menos da metade. */
+export async function avisoMetadeScooter(): Promise<string | null> {
+  const n = await scooterNumbers();
+  if (!n?.lastCharge || n.bateriaPct == null || n.bateriaPct >= 0.5) return null;
+  const KEY = "scooter:aviso-metade";
+  const ja = await prisma.flowState.findUnique({ where: { key: KEY } });
+  if ((ja?.value as { carga?: string } | null)?.carga === n.lastCharge.id) return null;
+  await prisma.flowState.upsert({ where: { key: KEY }, create: { key: KEY, value: { carga: n.lastCharge.id } }, update: { value: { carga: n.lastCharge.id } } });
+  return `🛵 A bateria da scooter passou da metade: ~${fmt(n.bateriaPct * 100)}% (~${fmt(n.rangeKm * n.bateriaPct)} km até zerar). Carrega quando puder.`;
 }

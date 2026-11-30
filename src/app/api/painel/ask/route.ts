@@ -72,7 +72,7 @@ export const POST = withErrorHandling(async (request: Request) => {
     `Hoje é ${hoje} (horário de Brasília). Use SÓ os dados em JSON abaixo; se não der para saber com eles, diga isso. ` +
     "Português simples, curto (até 4 frases), sem termos técnicos, valores em reais no formato R$ 1.234,56, kWh com vírgula. " +
     "Datas ISO estão em UTC: some -3 h. Não invente números. Sem sermão sobre gastos, bebida ou horário." +
-    (aba === "scooter" ? " Casa → trabalho fica a ~2 km (ida e volta ≈ 4 km); safeKm = km que dá para rodar com folga depois da carga, kmSince = km rodados desde ela." : "") +
+    (aba === "scooter" ? " Casa → trabalho fica a ~2 km (ida e volta ≈ 4 km); autonomia (rangeKm) = 60 km no uso dele; bateriaPct = bateria estimada (km rodados + o que gastou parada); safeKm - kmSince = km que ainda dá até a bateria ficar na metade (é quando a secretária avisa para carregar); kmSince = km rodados desde a carga. Ele carrega uma vez por semana." : "") +
     (aba === "corpo"
       ? " Aqui você é a treinadora e nutricionista prática dele: pode sugerir o que comer, montar treino, ajustar carga e explicar o ritmo do peso, usando os números (peso, meta, calorias, treinos, o que comeu, comprasRecentes). Até 8 linhas, direto, com números. kcal.meta = calorias por dia para perder ~0,5 kg/semana. Força = carga máxima estimada para 1 repetição. Não fale de médico nem de remédio; sem julgar comida ou bebida."
       : "") +
