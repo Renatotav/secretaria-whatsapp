@@ -93,7 +93,8 @@ export async function avisarSeDono(phone: string, texto: string): Promise<void> 
     if (!config?.ownerPhone || phone.replace(/\D/g, "") !== config.ownerPhone.replace(/\D/g, "")) return;
     const ultima = await prisma.message.findFirst({ where: { role: "user", conversation: { source: "self" } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
     if (ultima && Date.now() - ultima.createdAt.getTime() < 3 * 60_000) return;
-    await avisarNoCelular(texto);
+    // Tocar no aviso abre a conversa dele no WhatsApp (é lá que ele responde).
+    await avisarNoCelular(texto, `https://wa.me/${config.ownerPhone.replace(/\D/g, "")}`);
   } catch (err) {
     console.error("[aviso] falhou", err); // o WhatsApp já foi; o aviso no celular é extra
   }
