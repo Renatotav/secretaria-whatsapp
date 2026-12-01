@@ -175,7 +175,7 @@ function XRayContent() {
                   style={{ textAlign: "left", cursor: "pointer", background: ativo ? "var(--accent-dim)" : "var(--bg-card)", border: `1px solid ${ativo ? "var(--accent-border)" : "var(--border)"}`, borderRadius: 12, padding: "10px 12px", color: "var(--text)" }}
                 >
                   <div style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 6 }}><span aria-hidden style={{ width: 8, height: 8, borderRadius: "50%", background: p.cor, flexShrink: 0 }} />{p.label}{ativo && <span style={{ marginLeft: "auto", color: "var(--accent)" }}>✓</span>}</div>
-                  <div style={{ fontSize: 18, fontWeight: 700 }}>{somaPag[p.k].toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</div>
+                  <div style={{ fontSize: 18, fontWeight: 700 }}>{brl(somaPag[p.k])}</div>
                 </button>
               );
             })}
@@ -183,14 +183,14 @@ function XRayContent() {
           {pag.length > 0 && (
             <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 12 }}>
               Mostrando só: <b style={{ color: "var(--text)" }}>{PAGS.filter((p) => pag.includes(p.k)).map((p) => p.label).join(" + ")}</b> ·{" "}
-              {items.reduce((a, i) => a + i.amount, 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} ·{" "}
+              {brl(items.reduce((a, i) => a + i.amount, 0))} ·{" "}
               <button type="button" onClick={() => setPag([])} style={{ background: "none", border: 0, color: "var(--accent)", cursor: "pointer", padding: 0, fontSize: 13 }}>ver tudo</button>
             </div>
           )}
           <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", marginBottom: 20 }}>
             <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: 16 }}>
               <p style={{ fontSize: 12, color: "var(--text-muted)" }}>Total (Raio-X)</p>
-              <p style={{ fontSize: 22, fontWeight: 700 }}>{total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+              <p style={{ fontSize: 22, fontWeight: 700 }}>{brl(total)}</p>
             </div>
             <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: 16 }}>
               <p style={{ fontSize: 12, color: "var(--text-muted)" }}>Itens</p>
@@ -275,7 +275,7 @@ function XRayContent() {
                       <div style={{ fontSize: 13, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i + 1}. {prod.name}</div>
                       <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>{Number.isInteger(prod.quantity) ? `${prod.quantity} un.` : `${prod.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg`}</div>
                     </div>
-                    <div style={{ fontSize: 13, fontWeight: 600, flexShrink: 0 }}>{prod.amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</div>
+                    <div style={{ fontSize: 13, fontWeight: 600, flexShrink: 0 }}>{brl(prod.amount)}</div>
                   </div>
                 ))}
               </div>

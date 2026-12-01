@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AvisosCelular } from "../avisos-celular";
+import { OlhoValores } from "../olho-valores";
 
 type Item = { nivel: "ok" | "atencao" | "problema"; titulo: string; detalhe: string };
 
@@ -63,6 +64,7 @@ export default function MaisPage() {
         </Link>
 
         <AvisosCelular />
+        <OlhoValores grande />
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(150px, 100%), 1fr))", gap: 8 }}>
           {TELAS.map((t) => (

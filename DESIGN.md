@@ -77,6 +77,9 @@ Use sempre os tokens; cor nova só se virar token.
 ## Formatos
 
 - Dinheiro `R$ 1.234,56`, data `dd/mm/aaaa`, hora `14h30` — sempre pt-BR.
+- Valor em R$ no painel sempre por `brl` (`src/lib/format.ts`) ou `formatMoney`, nunca `toLocaleString` solto:
+  é o que respeita o **modo privacidade** (👁️ no Dinheiro e em ☰ Mais vira "R$ •••", desde 01/12/2026).
+- Passou do teto/salário: âmbar e texto explícito ("passou R$ X", "faltam R$ X"), não vermelho sozinho.
 - Números alinhados com `font-variant-numeric: tabular-nums`.
 
 ## Conferência

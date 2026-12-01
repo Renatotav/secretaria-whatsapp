@@ -314,13 +314,15 @@ export async function scooterNumbers() {
     if (km >= 5) cycles.push({ km, whKm: (b.kwh * 1000 * CHARGER_EFF) / km });
   }
   const recent = cycles.slice(-4);
-  const whKm = recent.length ? recent.reduce((s, c) => s + c.whKm * c.km, 0) / recent.reduce((s, c) => s + c.km, 0) : null;
+  // Com 3+ cargas, a conta que separa km de gasto parada (01/12: a média simples dava ~44 Wh/km, o real ~32 na tomada).
+  const calib = calibrarParada(charges);
+  const whKm = calib && calib.whKm > 0 ? calib.whKm * CHARGER_EFF : recent.length ? recent.reduce((s, c) => s + c.whKm * c.km, 0) / recent.reduce((s, c) => s + c.km, 0) : null;
   const rangeKm = AUTONOMIA_KM;
   const lastCharge = charges.at(-1) ?? null;
   const odoNow = [...logs].reverse().find((l) => l.odo !== null)?.odo ?? null;
   const kmSince = lastCharge?.odo != null && odoNow !== null ? Math.max(0, odoNow - lastCharge.odo) : null;
   // Parada também gasta (~43 Wh/dia em 30/11): vira "km" gastos sem rodar, pela conta das cargas.
-  const calib = calibrarParada(charges);
+
   const kmParada = calib && calib.whKm > 0 && lastCharge ? ((Date.now() - lastCharge.at.getTime()) / 86_400_000) * (calib.whDia / calib.whKm) : 0;
   // Folga até a metade da bateria (quem lê faz safeKm - kmSince): já desconta o que gastou parada.
   const safeKm = rangeKm * SAFE_FRACTION - kmParada;

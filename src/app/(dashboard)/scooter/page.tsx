@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useConta } from "@/lib/use-conta";
 import { useWidth } from "@/lib/use-width";
 import { PerguntaIA, PergunteGrafico } from "../pergunta-ia";
 import { brl } from "@/lib/format";
@@ -89,6 +90,8 @@ function Painel({ d }: { d: Dados }) {
   const ultima = d.cargas[0];
   // O topo mostra o máximo que ainda dá rodar; a folga (até a reserva de segurança) vira o aviso.
   const restante = pct != null ? d.rangeKm * pct : null;
+  const kmAnim = useConta(restante ?? 0);
+  const corPct = pct == null ? "var(--text-muted)" : pct >= 0.5 ? "var(--success)" : pct >= 0.3 ? "var(--warning)" : "var(--danger)";
   const pneu = d.pneus[0];
 
   return (
@@ -102,16 +105,27 @@ function Painel({ d }: { d: Dados }) {
         </div>
       )}
       <div style={{ ...card, display: "grid", gap: 10, borderColor: folga != null && folga <= 8 ? cor : "var(--border)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-          <strong style={{ fontSize: 22, color: cor }}>
-            {d.kmSince == null ? "Sem carga registrada" : `~${n(restante!)} km de bateria`}
-          </strong>
-          {pct != null && <span style={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{n(pct * 100)}%</span>}
-        </div>
-        {pct != null && (
-          <div style={{ height: 12, borderRadius: 6, background: "var(--bg-hover)", overflow: "hidden" }} title="Bateria estimada pelos km desde a última carga">
-            <div style={{ width: `${pct * 100}%`, height: "100%", background: cor, borderRadius: 6 }} />
-          </div>
+        {pct == null ? (
+          <strong style={{ fontSize: 22, color: cor }}>Sem carga registrada</strong>
+        ) : (
+          <>
+            {/* Bateria como número-herói (01/12): anel com a % e, ao lado, os km que ainda dá para rodar. */}
+            <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+              <AnelBateria pct={pct} cor={corPct} />
+              <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--text-muted)" }}>Dá para rodar</span>
+                <span style={{ fontSize: "clamp(40px, 12vw, 56px)", fontWeight: 700, lineHeight: 1, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>~{n(kmAnim)}<span style={{ fontSize: 18, color: "var(--text-muted)", fontWeight: 500 }}> km</span></span>
+                <span style={{ fontSize: 13, color: "var(--text-muted)" }}>de {n(d.rangeKm)} km com a bateria cheia</span>
+              </div>
+            </div>
+            <div style={{ position: "relative", height: 12, borderRadius: 6, background: "var(--bg-hover)" }} title="Bateria estimada: km rodados + o que gastou parada">
+              <div className="enche" style={{ width: `${pct * 100}%`, height: "100%", background: corPct, borderRadius: 6 }} />
+              <span aria-hidden style={{ position: "absolute", left: "50%", top: -4, bottom: -4, width: 2, borderRadius: 1, background: "var(--text-muted)", opacity: 0.6 }} />
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--text-muted)" }}>
+              <span>vazia</span><span>metade: aviso para carregar</span><span>cheia</span>
+            </div>
+          </>
         )}
         {d.paradaDias != null && d.paradaDias >= 2 && d.ultimoOdo && (
           <div style={{ fontSize: 13, color: "var(--text-muted)" }}>🅿️ Parada desde {dia(d.ultimoOdo)} ({d.paradaDias} dias sem ODO novo). Se rodou, mande o ODO no WhatsApp.</div>
@@ -345,5 +359,17 @@ function GraficoKm({ leituras, cargas, media }: { leituras: Leitura[]; cargas: C
         <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>👆 Toque numa barra para ver o detalhe. Barra mais clara = média de mais de um dia (o ODO não foi mandado no meio).</div>
       )}
     </div>
+  );
+}
+
+/** Anel da bateria: enche até a % ao abrir. */
+function AnelBateria({ pct, cor }: { pct: number; cor: string }) {
+  const r = 40, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, pct));
+  return (
+    <svg width="100" height="100" viewBox="0 0 100 100" role="img" aria-label={`Bateria ~${Math.round(p * 100)}%`} style={{ flexShrink: 0 }}>
+      <circle cx="50" cy="50" r={r} fill="none" stroke="var(--bg-hover)" strokeWidth="9" />
+      <circle className="anel" cx="50" cy="50" r={r} fill="none" stroke={cor} strokeWidth="9" strokeLinecap={p > 0 ? "round" : "butt"} strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 50 50)" />
+      <text x="50" y="56" textAnchor="middle" fontSize="20" fontWeight="700" fill="var(--text)">{Math.round(p * 100)}%</text>
+    </svg>
   );
 }

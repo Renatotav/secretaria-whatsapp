@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { brl } from "@/lib/format";
 
 type SavingsGoal = {
   id: string;
@@ -145,7 +146,7 @@ export function GoalsSection() {
                 const perMonth = (g.targetAmount - g.currentAmount) / months;
                 return (
                   <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 10 }}>
-                    💰 Guardar {perMonth.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}/mês até {d.toLocaleDateString("pt-BR", { month: "2-digit", year: "2-digit" })}
+                    💰 Guardar {brl(perMonth)}/mês até {d.toLocaleDateString("pt-BR", { month: "2-digit", year: "2-digit" })}
                   </div>
                 );
               })()}

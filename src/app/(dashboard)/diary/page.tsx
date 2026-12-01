@@ -1,5 +1,6 @@
 "use client";
 import { PadroesCard } from "./PadroesCard";
+import { brl } from "@/lib/format";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 
 interface DiaryEntry {
@@ -64,7 +65,7 @@ function dayOfYear(d: Date): number {
 }
 
 function formatMoney(value: number): string {
-  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return brl(value);
 }
 
 function addDays(key: string, delta: number): string {

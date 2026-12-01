@@ -146,14 +146,17 @@ export function CategoryDonut({
                 <span style={{ width: 10, height: 10, borderRadius: 3, background: seg.color, flexShrink: 0 }} />
                 <span style={{ color: "var(--text)", flex: 1 }}>{seg.name}</span>
                 {!budget && <span style={{ color: "var(--text-muted)" }}>{((seg.value / total) * 100).toFixed(0)}%</span>}
-                <span style={{ minWidth: 70, textAlign: "right", fontWeight: budget && seg.value >= budget.amount ? 700 : 400, color: budget && seg.value >= budget.amount ? "var(--danger)" : "var(--text-muted)" }}>{formatMoney(seg.value)}</span>
+                <span style={{ minWidth: 70, textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: budget && seg.value >= budget.amount ? 700 : 400, color: budget && seg.value >= budget.amount ? "var(--warning)" : "var(--text-muted)" }}>{formatMoney(seg.value)}</span>
               </div>
               {budget && (
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <div style={{ flex: 1, height: 4, background: "var(--bg-hover)", borderRadius: 2, overflow: "hidden" }}>
-                    <div style={{ height: "100%", width: `${percent}%`, background: percent >= 90 ? "var(--danger)" : percent >= 75 ? "var(--warning)" : "var(--success)" }} />
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }} title={`Teto do mês: ${formatMoney(budget.amount)}`}>
+                  <div style={{ flex: 1, height: 6, background: "var(--bg-hover)", borderRadius: 3, overflow: "hidden" }}>
+                    <div className="enche" style={{ height: "100%", borderRadius: 3, width: `${percent}%`, background: percent >= 100 ? "var(--warning)" : percent >= 75 ? "color-mix(in srgb, var(--warning) 70%, var(--success))" : "var(--success)" }} />
                   </div>
-                  <span style={{ fontSize: 10, color: "var(--text-dim)" }}>de {formatMoney(budget.amount)}</span>
+                  {/* Texto explícito, não só a cor (01/12): quanto falta ou quanto passou do teto. */}
+                  <span style={{ fontSize: 11, fontWeight: 600, whiteSpace: "nowrap", color: seg.value > budget.amount ? "var(--warning)" : "var(--text-muted)" }}>
+                    {seg.value > budget.amount ? `passou ${formatMoney(seg.value - budget.amount)}` : `faltam ${formatMoney(budget.amount - seg.value)}`}
+                  </span>
                 </div>
               )}
             </div>

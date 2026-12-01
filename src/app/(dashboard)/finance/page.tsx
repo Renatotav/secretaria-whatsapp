@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
 import Link from "next/link";
 import { useConta } from "@/lib/use-conta";
+import { OlhoValores } from "../olho-valores";
 import { GoalsSection } from "./GoalsSection";
 import { BudgetsManager } from "./BudgetsManager";
 import { CreditCardsSection } from "./CreditCardsSection";
@@ -402,6 +403,7 @@ export default function FinancePage() {
             <button className="btn-primary" style={{ fontSize: 12, padding: "6px 12px", background: "var(--accent)" }} onClick={() => setShowInsights(true)}>
               ✨ Insights IA
             </button>
+            <OlhoValores />
             <select
               value={selectedAccount}
               onChange={(e) => setSelectedAccount(e.target.value)}

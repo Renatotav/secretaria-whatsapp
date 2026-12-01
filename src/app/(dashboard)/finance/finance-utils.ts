@@ -1,3 +1,4 @@
+import { brl, valoresOcultos } from "@/lib/format";
 // Tipos, cores, formatos e categorias da tela do Financeiro (usados pela tela e
 // pelos gráficos). Saiu de finance/page.tsx (28/10/2026).
 
@@ -136,10 +137,11 @@ export function currentMonth(): string {
 }
 
 export function formatMoney(value: number): string {
-  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return brl(value);
 }
 
 export function formatCompact(value: number): string {
+  if (valoresOcultos()) return "•••";
   if (Math.abs(value) >= 1000) return `${(value / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
   return value.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
 }

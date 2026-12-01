@@ -66,7 +66,8 @@ export function CreditCardsSection({ onPaid }: { onPaid?: () => void }) {
               <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
                 Vence {dayMonth(inv.dueDate)} · {inv.count} {inv.count === 1 ? "compra" : "compras"}
               </div>
-              <div style={{ fontSize: 17, fontWeight: 700, color: "var(--danger)" }}>{brl(inv.total)}</div>
+              <div style={{ fontSize: 20, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{brl(inv.total)}</div>
+              <VenceEm iso={inv.dueDate} />
               <button className="btn-ghost" style={{ fontSize: 12, padding: "6px 8px", marginTop: 4 }} disabled={paying === key} onClick={() => pay(inv)}>
                 {paying === key ? "Dando baixa…" : "✅ Marcar como paga"}
               </button>
@@ -80,5 +81,16 @@ export function CreditCardsSection({ onPaid }: { onPaid?: () => void }) {
         </button>
       )}
     </div>
+  );
+}
+
+/** "vence em 3 dias" (âmbar até 3 dias, para não pegar de surpresa). */
+function VenceEm({ iso }: { iso: string }) {
+  const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+  const dias = Math.round((Date.parse(iso.slice(0, 10)) - Date.parse(hoje)) / 86_400_000);
+  const texto = dias < 0 ? `venceu há ${-dias} dia(s)` : dias === 0 ? "vence hoje" : dias === 1 ? "vence amanhã" : `vence em ${dias} dias`;
+  const perto = dias <= 3;
+  return (
+    <span style={{ justifySelf: "start", alignSelf: "flex-start", fontSize: 12, fontWeight: 600, padding: "2px 8px", borderRadius: 999, color: perto ? "var(--warning)" : "var(--text-muted)", background: "color-mix(in srgb, currentColor 12%, transparent)", border: "1px solid color-mix(in srgb, currentColor 30%, transparent)" }}>{texto}</span>
   );
 }

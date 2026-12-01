@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { brl } from "@/lib/format";
 
 type Budget = {
   id: string;
@@ -114,7 +115,7 @@ export function BudgetsManager({
                   <div style={{ fontSize: 10, color: "var(--text-dim)" }}>
                     R$ {b.amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} 
                     {b.month === "default" ? " (Fixo)" : ` (${b.month})`}
-                    {b.sobra ? <span style={{ color: "var(--success)" }}> + {b.sobra.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} que sobrou do mês passado</span> : null}
+                    {b.sobra ? <span style={{ color: "var(--success)" }}> + {brl(b.sobra)} que sobrou do mês passado</span> : null}
                   </div>
                 </div>
                 <button
