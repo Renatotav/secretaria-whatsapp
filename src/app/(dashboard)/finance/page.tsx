@@ -449,6 +449,8 @@ export default function FinancePage() {
         {showInsights && <InsightsModal month={month} onClose={() => setShowInsights(false)} />}
         {selectedInvoiceId && <InvoiceDrawer entryId={selectedInvoiceId} onClose={() => setSelectedInvoiceId(null)} />}
 
+        {month === currentMonth() && <LivreParaGastar />}
+
         {/* Resultado do mês em destaque; entrou/saiu e o saldo acumulado logo abaixo */}
         <div className="surge" style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 16, padding: "18px 18px 16px", marginBottom: 20, display: "grid", gap: 6 }}>
           <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Resultado do mês</p>
@@ -1225,6 +1227,42 @@ export default function FinancePage() {
           </div>
         </details>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Topo do Dinheiro (01/12/2026, referência "quanto sobra livre"): o que dá para gastar até o
+ * fechamento da fatura sem mexer no que já está comprometido. Mesma conta do WhatsApp.
+ */
+function LivreParaGastar() {
+  const [d, setD] = useState<{ livre: number; ate: string; dias: number; mes: string; estimado: boolean; vales: number } | null>(null);
+  useEffect(() => {
+    fetch("/api/finance/livre").then((r) => (r.ok ? r.json() : null)).then(setD).catch(() => {});
+  }, []);
+  const valor = useConta(d?.livre ?? 0);
+  if (!d) return null;
+  const neg = d.livre < 0;
+  const ate = new Date(d.ate).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
+  return (
+    <div className="surge" style={{ background: "var(--bg-card)", border: `1px solid ${neg ? "var(--warning)" : "var(--accent-border)"}`, borderRadius: 16, padding: "18px 18px 16px", marginBottom: 14, display: "grid", gap: 8 }}>
+      <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--text-muted)" }}>Livre para gastar até {ate}</p>
+      <p style={{ fontSize: "clamp(40px, 12vw, 56px)", fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1, fontVariantNumeric: "tabular-nums", color: neg ? "var(--warning)" : "var(--text)" }}>{neg ? "−" : ""}{formatMoney(Math.abs(valor))}</p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        {!neg && (
+          <span style={{ fontSize: 13, fontWeight: 600, padding: "4px 10px", borderRadius: 999, color: "var(--success)", background: "color-mix(in srgb, currentColor 12%, transparent)", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)" }}>
+            ≈ {formatMoney(d.livre / d.dias)} por dia · {d.dias} dia(s)
+          </span>
+        )}
+        {d.vales >= 1 && (
+          <span style={{ fontSize: 13, fontWeight: 600, padding: "4px 10px", borderRadius: 999, color: "var(--accent)", background: "color-mix(in srgb, currentColor 12%, transparent)", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)" }}>
+            + {formatMoney(d.vales)} no VR para comida
+          </span>
+        )}
+      </div>
+      <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
+        {neg ? `${d.mes[0].toUpperCase()}${d.mes.slice(1)} já está ${formatMoney(-d.livre)} acima do salário${d.estimado ? " (estimado)" : ""}: o que entrar no cartão até ${ate} soma nisso. Comida, no VR.` : `O que sobra do salário de ${d.mes} depois das contas e faturas${d.estimado ? " (salário estimado)" : ""}.`}
+      </p>
     </div>
   );
 }
