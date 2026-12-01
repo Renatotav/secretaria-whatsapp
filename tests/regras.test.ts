@@ -878,3 +878,11 @@ test("Aviso no celular: tira as marcas do WhatsApp e usa a 1ª linha como títul
   });
   assert.equal(textoDoAviso("").titulo, "Secretária");
 });
+
+test("Foto de balança vira peso (30/11: 112,90 kg na farmácia)", async () => {
+  const { pesoDaBalanca } = await import("../src/lib/corpo");
+  assert.equal(pesoDaBalanca("Foto de uma balança de farmácia mostrando 112,90 kg."), 112.9);
+  assert.equal(pesoDaBalanca("Balança digital: 109.4 kg"), 109.4);
+  assert.equal(pesoDaBalanca("Comprovante de Pix de 112,90"), null);
+  assert.equal(pesoDaBalanca("Foto de uma balança de cozinha com 5 kg de arroz"), null);
+});

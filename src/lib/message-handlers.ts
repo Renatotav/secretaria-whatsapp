@@ -6,7 +6,7 @@ import { extractAndSaveTickets } from "./ticket-extractor";
 import { parseLocalDate, todayBRT, creditCardBillDate, billDaysFor, cardInText } from "./dates";
 import { loadFlowStates, saveFlowStates, markFlowStatesLoaded } from "./flow-state";
 import { withReason } from "./finance-reason";
-import { applyCorpoCommand } from "./corpo";
+import { applyCorpoCommand, pesoDaBalanca } from "./corpo";
 import { casarProdutos } from "./nutri";
 import { applyStravaCommand } from "./strava";
 import { applyCheckinSkip, respostaDoCheckin } from "./diario-checkin";
@@ -1768,6 +1768,13 @@ async function readSmartImage(base64: string, mimetype: string, caption: string)
   }
 
   if ((reading.kind === "compra" || reading.kind === "estorno") && reading.amount > 0) return offerImageDraft({ reading, at: Date.now() }, config);
+
+  // Foto da balança (30/11: a de farmácia com 112,90 kg virou "não é gasto"): anota o peso.
+  const kg = pesoDaBalanca(reading.summary ?? "");
+  if (kg) {
+    const r = await applyCorpoCommand(`peso ${String(kg).replace(".", ",")}`).catch(() => null);
+    if (r) return notifyOwner(config, `📸 Balança: *${String(kg).replace(".", ",")} kg*.\n${r}`);
+  }
 
   // Print que não é compra nem nota: pode ser o resumo de treino do relógio (sem legenda).
   const treino = await treinoPorPrint(base64, mimetype, getProviderOpts(config)).catch(() => null);

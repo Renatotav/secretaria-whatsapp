@@ -377,3 +377,11 @@ export async function cuidadoLinhas(hoje = todayBRT()): Promise<string[]> {
   return out.slice(0, 3);
 }
 
+
+/** Leitura de print que é uma balança ("Foto de uma balança de farmácia mostrando 112,90 kg") → kg. */
+export function pesoDaBalanca(resumo: string): number | null {
+  if (!/balan[çc]a|pesagem/i.test(resumo)) return null;
+  const m = resumo.match(/(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:kg|quilos?)/i);
+  const kg = m ? Number(m[1].replace(",", ".")) : NaN;
+  return kg >= 30 && kg <= 300 ? Math.round(kg * 10) / 10 : null;
+}
