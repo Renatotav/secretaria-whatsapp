@@ -897,3 +897,13 @@ test("'fiz o treino' e 'supino foi 45 kg' (01/12)", async () => {
   assert.deepEqual(leCorrecaoCarga("o crucifixo foi com 22,5kg"), { escrito: "crucifixo", kg: 22.5 });
   assert.equal(leCorrecaoCarga("na verdade foi 25"), null);
 });
+
+test("Tendência do peso: suaviza a oscilação da balança (01/12)", async () => {
+  const { tendenciaPeso } = await import("../src/lib/tendencia-peso");
+  const d = (n: number) => new Date(Date.UTC(2026, 10, n, 12)).toISOString();
+  // Um dia "inchado" (+2 kg) mexe pouco na tendência.
+  assert.deepEqual(tendenciaPeso([{ at: d(1), value: 110 }, { at: d(2), value: 112 }, { at: d(3), value: 110 }]), [110, 110.2, 110.2]);
+  // Uma semana sem pesar: o novo peso pesa mais (~52%).
+  assert.equal(tendenciaPeso([{ at: d(1), value: 112 }, { at: d(8), value: 110 }])[1], 111);
+  assert.deepEqual(tendenciaPeso([]), []);
+});

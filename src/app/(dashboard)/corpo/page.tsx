@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useWidth } from "@/lib/use-width";
 import { useConta } from "@/lib/use-conta";
 import { usePapel } from "@/lib/use-papel";
+import { tendenciaPeso } from "@/lib/tendencia-peso";
 import { brl } from "@/lib/format";
 import { PerguntaIA } from "../pergunta-ia";
 
@@ -228,11 +229,18 @@ function GraficoPeso({ pesos, meta, previsao }: { pesos: Dados["pesos"]; meta: n
   const x = (s: string) => left + ((new Date(s).getTime() - t0) / Math.max(1, t1 - t0)) * (w - left - right);
   const y = (v: number) => top + ((max - v) / (max - min)) * (base - top);
   const linha = pesos.map((p) => `${x(p.at)},${y(p.value)}`).join(" ");
-  const comprimento = pesos.slice(1).reduce((t, p, i) => t + Math.hypot(x(p.at) - x(pesos[i].at), y(p.value) - y(pesos[i].value)), 0);
+  // A balança oscila (água, comida); a linha forte é a tendência, os pontos claros são as pesagens.
+  const tend = tendenciaPeso(pesos);
+  const linhaT = pesos.map((p, i) => `${x(p.at)},${y(tend[i])}`).join(" ");
+  const comprimento = pesos.slice(1).reduce((t, p, i) => t + Math.hypot(x(p.at) - x(pesos[i].at), y(tend[i + 1]) - y(tend[i])), 0);
+  const ultT = tend.at(-1)!;
   return (
     <div className="surge" style={{ ...card, animationDelay: "240ms" }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 600 }}>📈 Peso</h2>
+        <div style={{ display: "grid", gap: 2 }}>
+          <h2 style={{ fontSize: 15, fontWeight: 600 }}>📈 Peso</h2>
+          <span style={{ fontSize: 13 }}>tendência <strong style={{ color: "var(--accent)", fontVariantNumeric: "tabular-nums" }}>{n(ultT, 1)} kg</strong><span style={muted}> · balança {n(pesos.at(-1)!.value, 1)} kg</span></span>
+        </div>
         {meta != null && <span style={muted}>meta {n(meta, 1)} kg{previsao ? ` · ~${new Date(previsao + "T12:00:00").toLocaleDateString("pt-BR", { month: "short", year: "numeric" })}` : ""}</span>}
       </div>
       <div ref={ref}>
@@ -244,9 +252,11 @@ function GraficoPeso({ pesos, meta, previsao }: { pesos: Dados["pesos"]; meta: n
             </g>
           ))}
           {meta != null && meta >= min && <line x1={left} x2={w - right} y1={y(meta)} y2={y(meta)} stroke="var(--success)" strokeDasharray="5 4" />}
-          <polygon points={`${x(pesos[0].at)},${base} ${linha} ${x(pesos.at(-1)!.at)},${base}`} fill="var(--accent-dim)" className="surge" style={{ animationDelay: "500ms" }} />
-          <polyline points={linha} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" className="traca" style={{ ["--len" as string]: `${Math.ceil(comprimento)}` }} />
-          {pesos.map((p, i) => <circle key={p.at} cx={x(p.at)} cy={y(p.value)} r={i === pesos.length - 1 ? 5 : 3} fill="var(--accent)" stroke={i === pesos.length - 1 ? "var(--bg-card)" : "none"} strokeWidth={2} className="acende" style={{ animationDelay: `${600 + (i / pesos.length) * 800}ms`, transformOrigin: `${x(p.at)}px ${y(p.value)}px` }} />)}
+          <polygon points={`${x(pesos[0].at)},${base} ${linhaT} ${x(pesos.at(-1)!.at)},${base}`} fill="var(--accent-dim)" className="surge" style={{ animationDelay: "500ms" }} />
+          <polyline points={linha} fill="none" stroke="var(--text-muted)" strokeWidth={1} strokeDasharray="2 4" opacity={0.6} />
+          {pesos.map((p, i) => <circle key={p.at} cx={x(p.at)} cy={y(p.value)} r={2.5} fill="var(--text-muted)" opacity={0.7} className="acende" style={{ animationDelay: `${300 + (i / pesos.length) * 500}ms`, transformOrigin: `${x(p.at)}px ${y(p.value)}px` }} />)}
+          <polyline points={linhaT} fill="none" stroke="var(--accent)" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" className="traca" style={{ ["--len" as string]: `${Math.ceil(comprimento) + 4}` }} />
+          <circle cx={x(pesos.at(-1)!.at)} cy={y(ultT)} r={5.5} fill="var(--accent)" stroke="var(--bg-card)" strokeWidth={2} className="acende" style={{ animationDelay: "1300ms", transformOrigin: `${x(pesos.at(-1)!.at)}px ${y(ultT)}px` }} />
           <text x={left} y={h - 6} fontSize={10} fill="var(--text-muted)">{dia(pesos[0].at)}</text>
           <text x={w - right} y={h - 6} textAnchor="end" fontSize={10} fill="var(--text-muted)">{dia(pesos.at(-1)!.at)}</text>
         </svg>
