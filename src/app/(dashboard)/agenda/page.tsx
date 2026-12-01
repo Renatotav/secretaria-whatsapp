@@ -1,5 +1,6 @@
 "use client";
 import { HojeStrip } from "./HojeStrip";
+import { LinhaDoDia } from "./LinhaDoDia";
 import { useState, useEffect, useCallback } from "react";
 
 interface AgendaItem {
@@ -103,6 +104,7 @@ export default function AgendaPage() {
             <h1 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>📅 Hoje</h1>
           </div>
           <HojeStrip />
+          <LinhaDoDia />
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <select value={filterDone} onChange={(e) => setFilterDone(e.target.value)}>
               <option value="false">Pendentes</option>
