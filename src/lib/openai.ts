@@ -156,6 +156,8 @@ export const VISION_MODEL = "deepseek/deepseek-v4.1-flash-1017";
 // não tem — em 22/10/2026 a nota caiu nas duas reservas com "No endpoints
 // found matching your data policy"). Gemini 3.5 Flash tem ZDR pelo Google.
 export const VISION_FALLBACK = "google/gemini-3.5-flash";
+/** Vídeo e áudio pelo OpenRouter (01/12/2026: o google/gemini-2.5-flash saiu do OpenRouter e dava 404). */
+export const GEMINI_MIDIA = "google/gemini-3.8-flash";
 
 export async function generateVisionResponse(
   base64: string,
@@ -288,9 +290,9 @@ export async function transcribeAudio(
       baseURL: "https://openrouter.ai/api/v1",
     });
     const response = await openrouter.chat.completions.create({
-      model: "google/gemini-2.5-flash",
+      model: GEMINI_MIDIA,
       temperature: 0,
-      max_tokens: 1000,
+      max_tokens: 4000, // o 3.8 também gasta tokens pensando
       messages: [
         {
           role: "user",

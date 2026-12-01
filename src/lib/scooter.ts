@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { todayBRT } from "./dates";
+import { GEMINI_MIDIA } from "./openai";
 
 // Diário da scooter (ANGIE AG11-4, LiFePO4 76,8 V / 30 Ah / 2304 Wh). O dono
 // manda pelo WhatsApp a leitura do painel e a energia de cada carga (tomada
@@ -18,8 +19,6 @@ const BATTERY_WH = 2304;
 const USABLE = 0.85;
 /** Perda do carregador: a tomada mede mais do que entra na bateria. */
 export const CHARGER_EFF = 0.88;
-/** Antes de ter dados: a estimativa dele (anunciado 60 km, ele acha ~45). */
-const DEFAULT_RANGE_KM = 45;
 /** Autonomia de verdade no uso dele (30/11/2026: "coloca então autonomia 60 km"; a conta dá ~75 até zerar). */
 export const AUTONOMIA_KM = 60;
 /** Avisar quando sobrar menos da metade (pedido dele, 30/11). */
@@ -362,7 +361,7 @@ export async function scooterStatus(short = false): Promise<string> {
     lines.push(
       n.whKm
         ? `⚡ Autonomia: ~${fmt(n.rangeKm)} km com a bateria cheia (no seu uso). Parada, ela gasta um pouco por dia, e isso já entra na folga.`
-        : `⚡ Autonomia: usando ~${DEFAULT_RANGE_KM} km (sua estimativa) até ter 2 cargas com kWh e ODO.`
+        : `⚡ Autonomia: ~${fmt(n.rangeKm)} km com a bateria cheia (no seu uso).`
     );
     if (n.custoKm) {
       lines.push(`💰 Custo: R$ ${fmt(n.custoKm * 100, 2)} a cada 100 km · este mês R$ ${fmt(n.mesKwh * n.price, 2)} (${fmt(n.mesKwh, 2)} kWh, já entra na conta de luz) · tarifa R$ ${fmt(n.price, 2)}/kWh`);
@@ -373,7 +372,7 @@ export async function scooterStatus(short = false): Promise<string> {
       lines.push(`📟 Última leitura: ${bits.join(" · ")} (${r.at.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}).`);
     }
   } else if (!n.whKm) {
-    lines.push(`(margem calculada com ~${DEFAULT_RANGE_KM} km de autonomia até eu medir seu consumo real)`);
+    lines.push(`(margem calculada com ~${fmt(n.rangeKm)} km de autonomia)`);
   }
   return `🛵 *Scooter*\n${lines.join("\n")}`;
 }
@@ -417,9 +416,11 @@ export async function readScooterVideo(base64: string, mimetype: string, caption
     method: "POST",
     headers: { Authorization: `Bearer ${config.openrouterApiKey}`, "content-type": "application/json" },
     body: JSON.stringify({
-      model: "google/gemini-2.5-flash",
+      model: GEMINI_MIDIA,
       temperature: 0,
-      max_tokens: 400,
+      // O 3.8 pensa antes de responder: pensamento curto e espaço para o JSON não sair vazio.
+      reasoning: { effort: "low" },
+      max_tokens: 2000,
       messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "video_url", video_url: { url: `data:${mimetype || "video/mp4"};base64,${base64}` } }] }],
     }),
     signal: AbortSignal.timeout(90_000),
