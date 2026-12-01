@@ -886,3 +886,14 @@ test("Foto de balança vira peso (30/11: 112,90 kg na farmácia)", async () => {
   assert.equal(pesoDaBalanca("Comprovante de Pix de 112,90"), null);
   assert.equal(pesoDaBalanca("Foto de uma balança de cozinha com 5 kg de arroz"), null);
 });
+
+test("'fiz o treino' e 'supino foi 45 kg' (01/12)", async () => {
+  const { leFizOTreino, leCorrecaoCarga } = await import("../src/lib/treino-guiado");
+  assert.equal(leFizOTreino("fiz o treino"), "");
+  assert.equal(leFizOTreino("Fiz o treino de peito e tríceps"), "peito e tríceps");
+  assert.equal(leFizOTreino("já terminei o treino!"), "");
+  assert.equal(leFizOTreino("fiz um pix"), null);
+  assert.deepEqual(leCorrecaoCarga("supino foi 45 kg"), { escrito: "supino", kg: 45 });
+  assert.deepEqual(leCorrecaoCarga("o crucifixo foi com 22,5kg"), { escrito: "crucifixo", kg: 22.5 });
+  assert.equal(leCorrecaoCarga("na verdade foi 25"), null);
+});

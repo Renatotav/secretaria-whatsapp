@@ -165,3 +165,80 @@ export async function resumoSessao(sessaoId: string) {
   }
   return { series: sets.length, volume, minutos, exercicios: exercicios.length, recordes };
 }
+
+// "fiz o treino" (01/12/2026, ele: "talvez precise sempre colocar o que vai fazer, um saco isso"):
+// uma mensagem registra a rotina do dia inteira com a carga sugerida; depois só corrige o que mudou.
+const FIZ_RE = /^\s*(?:j[aá]\s+)?(?:fiz|terminei|acabei|treinei)\s+(?:o\s+)?treino(?:\s+(?:de|do|da)\s+(.{2,40}?))?\s*[.!]?\s*$/i;
+const CORRIGE_RE = /^\s*(?:o\s+|a\s+)?(.{3,40}?)\s+(?:foi|era|fiz)\s+(?:com\s+)?(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:kg|quilos?)\s*[.!]?\s*$/i;
+const sem = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** "fiz o treino [de peito e tríceps]" → nome pedido (ou "" = o do dia); null = não é esse comando. */
+export function leFizOTreino(text: string): string | null {
+  const m = text.match(FIZ_RE);
+  return m ? (m[1] ?? "").trim() : null;
+}
+
+/** "supino foi 45 kg" → { exercicio escrito, kg }. */
+export function leCorrecaoCarga(text: string): { escrito: string; kg: number } | null {
+  const m = text.match(CORRIGE_RE);
+  if (!m) return null;
+  const kg = Number(m[2].replace(",", "."));
+  return kg > 0 && kg <= 500 ? { escrito: m[1].trim(), kg } : null;
+}
+
+export async function applyFizOTreino(text: string): Promise<string | null> {
+  const pedido = leFizOTreino(text);
+  if (pedido == null) return null;
+  const rotinas = await prisma.rotina.findMany({ where: { ativa: true }, orderBy: { createdAt: "asc" } });
+  if (!rotinas.length) return "🏋️ Ainda não tem rotina montada. Monte em *Treino › Rotinas* no painel (o Bruno também pode), ou mande as séries: *supino 3x10 40kg*.";
+  const hoje = todayBRT();
+  const alvo = pedido
+    ? rotinas.find((r) => sem(pedido).split(/\s+e\s+|\s+/).filter((p) => p.length > 2).every((p) => sem(r.nome).includes(p))) ?? null
+    : rotinas.find((r) => r.dia === hoje.getDay()) ?? null;
+  if (!alvo) return `🏋️ Qual treino? Tem: ${rotinas.map((r) => `*${r.nome}*`).join(", ")}. Mande, por exemplo: *fiz o treino de ${rotinas[0].nome.toLowerCase()}*.`;
+
+  const t = await treinoAba(alvo.id);
+  let sessaoId = t.sessaoId;
+  const linhas: string[] = [];
+  const semCarga: string[] = [];
+  let total = 0;
+  for (const item of t.sessao) {
+    const faltam = Math.max(0, item.series - item.feitas.length);
+    if (!faltam) { linhas.push(`✅ ${item.exercicio}: já estava marcado`); continue; }
+    const tempo = item.segundos != null;
+    const kg = item.sugestao.kg;
+    for (let k = 0; k < faltam; k++) {
+      const r = await registrarSerie({ sessaoId, exercicio: item.exercicio, ordem: item.feitas.length + k + 1, reps: tempo ? null : item.sugestao.reps, kg, segundos: tempo ? item.segundos : null });
+      sessaoId = r.sessaoId;
+      total++;
+    }
+    linhas.push(`• ${item.exercicio}: ${faltam}×${tempo ? `${item.segundos}s` : item.sugestao.reps}${kg != null ? ` · ${String(kg).replace(".", ",")} kg` : ""}`);
+    if (kg == null && !tempo) semCarga.push(item.exercicio);
+  }
+  return (
+    `🏋️ *${alvo.nome}* anotado: ${total} série(s).\n${linhas.join("\n")}` +
+    (semCarga.length ? `\n\n⚖️ Sem carga ainda (primeira vez): ${semCarga.join(", ")}. Mande a carga que usou, ex.: *${semCarga[0].toLowerCase().split(/\s+/)[0]} foi 20 kg*.` : "") +
+    "\n\nFoi diferente em algum? Mande, ex.: *supino foi 45 kg*."
+  );
+}
+
+/** "supino foi 45 kg": acerta a carga das séries de hoje desse exercício. */
+export async function applyCorrecaoCarga(text: string): Promise<string | null> {
+  const c = leCorrecaoCarga(text);
+  if (!c) return null;
+  const hoje = todayBRT();
+  const doDia = { gte: new Date(hoje.getTime() - DIA / 2), lt: new Date(hoje.getTime() + DIA / 2) };
+  const deHoje = [...new Set((await prisma.treinoSerie.findMany({ where: { at: doDia }, select: { exercicio: true } })).map((s) => s.exercicio))];
+  // Primeiro os exercícios de hoje ("crucifixo" → "Crucifixo na máquina (voador)"); depois a biblioteca.
+  const palavras = sem(c.escrito).split(/\s+/).filter((p) => p.length > 2);
+  let nome = deHoje.find((n) => palavras.length > 0 && palavras.every((p) => sem(n).includes(p))) ?? null;
+  if (!nome) {
+    const proprios = await prisma.exercicioProprio.findMany();
+    const ex = acharExercicio(c.escrito, proprios.map((p) => ({ nome: p.nome, grupo: p.grupo, equipamento: p.equipamento })));
+    nome = ex && deHoje.includes(ex.nome) ? ex.nome : null;
+  }
+  // "kg" é de treino, nunca de dinheiro: mesmo sem achar, responde aqui (01/12: "crucifixo foi 20 kg" virou gasto de R$ 20).
+  if (!nome) return deHoje.length ? `🏋️ Não achei *${c.escrito}* no treino de hoje. Hoje tem: ${deHoje.join(", ")}.` : `🏋️ Ainda não tem treino de hoje para corrigir. Mande *fiz o treino* ou as séries: *${c.escrito} 3x10 ${String(c.kg).replace(".", ",")}kg*.`;
+  const r = await prisma.treinoSerie.updateMany({ where: { exercicio: nome, at: doDia }, data: { kg: c.kg } });
+  return `✅ ${nome}: ${r.count} série(s) de hoje agora com ${String(c.kg).replace(".", ",")} kg.`;
+}

@@ -7,6 +7,7 @@ import { todayBRT } from "./dates";
 import { brlMsg as brl } from "./format";
 import { normalizeItemCategory } from "./finance-taxonomy";
 import { applyTreinoCommand, treinoPainel } from "./treino";
+import { applyCorrecaoCarga, applyFizOTreino } from "./treino-guiado";
 import { comprasNutriPorSemana } from "./nutri";
 
 const DIA = 86_400_000;
@@ -72,6 +73,8 @@ export function leCardio(t: string): { atividade: string; met: number; min: numb
 
 /** Comandos do Corpo pelo WhatsApp. null = não é com ela. */
 export async function applyCorpoCommand(text: string): Promise<string | null> {
+  const fiz = (await applyFizOTreino(text)) ?? (await applyCorrecaoCarga(text));
+  if (fiz) return fiz;
   const treino = await applyTreinoCommand(text);
   if (treino) return treino;
   const t = text.trim();
