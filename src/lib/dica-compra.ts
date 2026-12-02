@@ -1,0 +1,32 @@
+// "Olhando sua compra" (02/12/2026, ele: "fiz as compras, foi dado alguma dica? tudo eu tô tentando melhorar só,
+// quero tua parceria"). Depois de cada nota de mercado, 2–3 linhas de parceiro: o que foi bom e UMA troca fácil.
+
+import { generateResponse, type ProviderOptions } from "./openai";
+import { normalizeItemCategory } from "./finance-taxonomy";
+
+const NAO_COMIDA = ["Limpeza", "Higiene e beleza", "Higiene Pessoal", "Farmácia", "Descontos", "Desconto / Ajuste", "Essenciais"];
+
+export async function dicaDaCompra(itens: { name: string; amount: number; category: string }[], opts: ProviderOptions): Promise<string> {
+  const comida = itens.filter((i) => i.amount > 0 && !NAO_COMIDA.includes(normalizeItemCategory(i)));
+  if (comida.length < 3) return "";
+  try {
+    const { content } = await generateResponse(
+      [{
+        role: "user",
+        content:
+          `Compra de mercado dele (item — R$): ${comida.map((i) => `${i.name} — ${i.amount.toFixed(2)}`).join("; ")}.\n` +
+          "Objetivo dele: perder peso comendo comida de verdade, ~130 g de proteína por dia, pagando com o VR (~R$ 165 por semana). Café da manhã fixo: mingau de aveia com maçã e granola; gosta de cuscuz, ovo, queijo coalho e frango; vai aprender chips de batata-doce na airfryer.\n" +
+          "Escreva como parceiro, em até 3 linhas curtas de WhatsApp: (1) um elogio ESPECÍFICO a algo bom da compra; (2) UMA troca fácil e concreta para a próxima, só de item ultraprocessado ou beliscador (salgadinho, salgado congelado, embutido, refrigerante, biscoito recheado, molho pronto) → algo de preço parecido e mais nutritivo, com o porquê em poucas palavras; café, arroz, feijão, frutas, legumes, carnes, ovos e laticínios simples NÃO se trocam; se não houver ultraprocessado, não sugira troca; (3) se faltou proteína para a semana, diga o que comprar a mais (sem inventar números de gramas ou calorias). " +
+          "Sem sermão, sem proibir, sem falar de cerveja ou bebida, sem citar médico. Português simples.",
+      }],
+      "Você é a parceira dele na dieta: prática, gentil e direta.",
+      0.5,
+      220,
+      opts,
+    );
+    const t = content.trim();
+    return t ? `\n\n💚 *Olhando sua compra:*\n${t}` : "";
+  } catch {
+    return ""; // a nota já foi salva; a dica é extra
+  }
+}

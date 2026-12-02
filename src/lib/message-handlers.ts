@@ -13,6 +13,7 @@ import { applyCheckinSkip, respostaDoCheckin } from "./diario-checkin";
 import { applyAcessoPersonalCommand } from "./acesso-personal";
 import { applyReceitaCommand } from "./receitas";
 import { applyCardapioCommand } from "./cardapio-vr";
+import { dicaDaCompra } from "./dica-compra";
 import { applyComidaCommand, comidaPorFoto, ehComida, treinoPorPrint } from "./comida";
 import { isBesteiraItem, normalizaCategoria, normalizeItemCategory, spreadDiscount, taxonomyPrompt } from "./finance-taxonomy";
 import type { AgentConfig } from "@prisma/client";
@@ -2422,6 +2423,7 @@ async function saveParsedInvoice(config: AgentConfig, invoice: InvoiceEntry, cap
       : `\n\n🍺 *Besteira nesta nota:* ${brl(besteiraNaNota)}.`;
   }
   response += await monthForecastLine(entry.date.getFullYear(), entry.date.getMonth());
+  response += await dicaDaCompra(invoice.items, providerOpts);
   return response;
 }
 
