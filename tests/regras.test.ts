@@ -975,10 +975,11 @@ test("Gasto real pelos dados: comeu 2.000/dia e a tendência caiu 1 kg em 14 dia
   assert.equal(gastoPelosDados(pesos, comidas.slice(0, 5), hoje), null); // poucos dias de comida
 });
 
-test("'comi' responde o lembrete; 'sim' sozinho não (é das compras) (02/12)", () => {
-  const re = /^\s*(?:comi|comi\s+sim|sim,?\s+comi|comi\s+o\s+de\s+sempre|o\s+de\s+sempre)\s*[.!]?\s*$/i;
-  assert.ok(re.test("comi") && re.test("Comi o de sempre") && re.test("sim, comi"));
-  assert.ok(!re.test("sim") && !re.test("comi 2 coxinhas"));
+test("Lembrete de refeição: 'sim'/'comi' e 'não' (02/12)", async () => {
+  const { SIM_RE, NAO_RE } = await import("../src/lib/lembrete-refeicao");
+  assert.ok(SIM_RE.test("sim") && SIM_RE.test("comi") && SIM_RE.test("Comi o de sempre") && SIM_RE.test("sim, comi"));
+  assert.ok(!SIM_RE.test("comi 2 coxinhas") && !SIM_RE.test("sim 30 no pix"));
+  assert.ok(NAO_RE.test("não") && NAO_RE.test("nao comi") && !NAO_RE.test("não sei"));
 });
 
 test("'Lanche antes da academia:' e 'pré-treino:' são refeições (02/12)", async () => {

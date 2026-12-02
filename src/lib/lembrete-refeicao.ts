@@ -48,18 +48,30 @@ export async function lembreteRefeicao(slot: (typeof SLOTS)[number], agora = new
   if (p) {
     const value = { at: agora.getTime(), padrao: p };
     await prisma.flowState.upsert({ where: { key: PEND }, create: { key: PEND, value }, update: { value } });
-    return `🍽️ E ${slot.refeicao}? Foi o de sempre: *${p.texto.slice(0, 80)}* (~${Math.round(p.kcal)} kcal)?\nResponda *comi*. Se foi outra coisa, é só dizer o que comeu.\n_Para não receber: *para de lembrar refeição*._`;
+    const nome = slot.refeicao.replace(/^o\s+/, "");
+    return `🍽️ *${nome[0].toUpperCase()}${nome.slice(1)}: foi o de sempre?*\n${p.texto.slice(0, 100)} (~${Math.round(p.kcal)} kcal)\nResponda *sim* ou *não*. Se não, mande só o que foi diferente.\n_Para não receber: *para de lembrar refeição*._`;
   }
   return `🍽️ E ${slot.refeicao}? Manda o que comeu (texto, áudio ou foto do prato) — ou uma receita salva: *comi mingau*.\n_Para não receber: *para de lembrar refeição*._`;
 }
 
-/** Resposta "comi" (ou "comi o de sempre") até 3 h depois do lembrete: registra o de sempre. Nunca "sim" sozinho (é das compras). */
+export const SIM_RE = /^\s*(?:sim|s|isso|foi|foi\s+sim|comi|comi\s+sim|sim,?\s+comi|comi\s+o\s+de\s+sempre|o\s+de\s+sempre)\s*[.!]?\s*$/i;
+export const NAO_RE = /^\s*(?:n[aã]o|n|nao\s+comi|n[aã]o\s+foi)\s*[.!]?\s*$/i;
+
+/**
+ * Resposta ao lembrete até 3 h depois (02/12, ele: "comeu isso? sim ou não?"). "sim"/"comi" registra o de sempre;
+ * "não" pede só o que mudou. "sim" só vale se ele não mandou nada depois do lembrete (senão é de outra pergunta, ex.: compra).
+ */
 export async function applyComiPadrao(text: string): Promise<string | null> {
-  if (!/^\s*(?:comi|comi\s+sim|sim,?\s+comi|comi\s+o\s+de\s+sempre|o\s+de\s+sempre)\s*[.!]?\s*$/i.test(text)) return null;
+  const sim = SIM_RE.test(text), nao = NAO_RE.test(text);
+  if (!sim && !nao) return null;
   const r = await prisma.flowState.findUnique({ where: { key: PEND } });
   const v = r?.value as { at: number; padrao: Padrao } | undefined;
   if (!v || Date.now() - v.at > 3 * 3600_000) return null;
+  // A mensagem atual ainda não foi gravada aqui; se ele mandou outra depois do lembrete, o "sim" é de outra coisa.
+  const depois = await prisma.message.count({ where: { role: "user", conversation: { source: "self" }, createdAt: { gt: new Date(v.at) } } });
+  if (depois > 0 && !/comi|sempre/i.test(text)) return null;
   await prisma.flowState.deleteMany({ where: { key: PEND } });
+  if (nao) return "Certo. O que foi então? Mande só o que comeu (ex.: *2 ovos e café*) — eu anoto.";
   await registrar(v.padrao.texto, v.padrao.kcal, v.padrao.prot);
   return `✅ Anotei: *${v.padrao.texto.slice(0, 80)}* · ~${Math.round(v.padrao.kcal)} kcal · ${Math.round(v.padrao.prot)} g de proteína.`;
 }
