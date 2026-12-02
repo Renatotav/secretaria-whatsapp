@@ -974,3 +974,9 @@ test("Gasto real pelos dados: comeu 2.000/dia e a tendência caiu 1 kg em 14 dia
   assert.ok(r && r.dias === 12 && r.gasto > 2200 && r.gasto < 2600, JSON.stringify(r));
   assert.equal(gastoPelosDados(pesos, comidas.slice(0, 5), hoje), null); // poucos dias de comida
 });
+
+test("'comi' responde o lembrete; 'sim' sozinho não (é das compras) (02/12)", () => {
+  const re = /^\s*(?:comi|comi\s+sim|sim,?\s+comi|comi\s+o\s+de\s+sempre|o\s+de\s+sempre)\s*[.!]?\s*$/i;
+  assert.ok(re.test("comi") && re.test("Comi o de sempre") && re.test("sim, comi"));
+  assert.ok(!re.test("sim") && !re.test("comi 2 coxinhas"));
+});

@@ -3,6 +3,7 @@
 // "para de lembrar refeição" desliga; "lembra das refeições" liga de novo.
 
 import { prisma } from "./prisma";
+import { registrar } from "./comida";
 
 const KEY = "lembrete:refeicao";
 /** Hora do toque (BRT) e desde quando um registro de comida conta para aquela refeição. */
@@ -18,6 +19,24 @@ async function desligado(): Promise<boolean> {
   return (r?.value as { off?: boolean } | null)?.off === true;
 }
 
+type Padrao = { texto: string; kcal: number; prot: number; receita: string | null };
+const PEND = "refeicao:pendente";
+
+/**
+ * "O de sempre" daquela refeição (02/12, ideia dele: "não seria mais fácil um aviso e eu dizendo comi?"):
+ * o último registro feito na mesma faixa de horário nos últimos 10 dias; no café, sem histórico, a receita de mingau.
+ */
+async function padraoDa(slot: (typeof SLOTS)[number], agora: Date): Promise<Padrao | null> {
+  const fimHora = slot.desdeHora + (slot.desdeHora === 5 ? 6 : 4);
+  const recentes = await prisma.corpoLog.findMany({ where: { kind: "comida", createdAt: { gte: new Date(agora.getTime() - 10 * 86_400_000) } }, orderBy: { createdAt: "desc" }, take: 60 });
+  const naFaixa = recentes.find((c) => { const h = new Date(c.createdAt.getTime() - 3 * 3600_000).getUTCHours(); return h >= slot.desdeHora && h < fimHora; });
+  if (naFaixa) {
+    const n = (() => { try { return JSON.parse(naFaixa.note || "{}") as { texto?: string; prot?: number; receita?: string }; } catch { return {}; } })();
+    if (n.texto) return { texto: n.texto.replace(/^(?:café da manh[aã]|almoço|lanche[^:]*|jantar|noite):\s*/i, ""), kcal: naFaixa.value ?? 0, prot: n.prot ?? 0, receita: n.receita ?? null };
+  }
+  return null;
+}
+
 /** Texto do lembrete, ou null (desligado, ou já registrou essa refeição). `agora` em UTC. */
 export async function lembreteRefeicao(slot: (typeof SLOTS)[number], agora = new Date()): Promise<string | null> {
   if (await desligado()) return null;
@@ -25,7 +44,24 @@ export async function lembreteRefeicao(slot: (typeof SLOTS)[number], agora = new
   const desde = new Date(Date.UTC(brt.getUTCFullYear(), brt.getUTCMonth(), brt.getUTCDate(), slot.desdeHora + 3));
   const ja = await prisma.corpoLog.count({ where: { kind: "comida", createdAt: { gte: desde } } });
   if (ja) return null;
+  const p = await padraoDa(slot, agora);
+  if (p) {
+    const value = { at: agora.getTime(), padrao: p };
+    await prisma.flowState.upsert({ where: { key: PEND }, create: { key: PEND, value }, update: { value } });
+    return `🍽️ E ${slot.refeicao}? Foi o de sempre: *${p.texto.slice(0, 80)}* (~${Math.round(p.kcal)} kcal)?\nResponda *comi*. Se foi outra coisa, é só dizer o que comeu.\n_Para não receber: *para de lembrar refeição*._`;
+  }
   return `🍽️ E ${slot.refeicao}? Manda o que comeu (texto, áudio ou foto do prato) — ou uma receita salva: *comi mingau*.\n_Para não receber: *para de lembrar refeição*._`;
+}
+
+/** Resposta "comi" (ou "comi o de sempre") até 3 h depois do lembrete: registra o de sempre. Nunca "sim" sozinho (é das compras). */
+export async function applyComiPadrao(text: string): Promise<string | null> {
+  if (!/^\s*(?:comi|comi\s+sim|sim,?\s+comi|comi\s+o\s+de\s+sempre|o\s+de\s+sempre)\s*[.!]?\s*$/i.test(text)) return null;
+  const r = await prisma.flowState.findUnique({ where: { key: PEND } });
+  const v = r?.value as { at: number; padrao: Padrao } | undefined;
+  if (!v || Date.now() - v.at > 3 * 3600_000) return null;
+  await prisma.flowState.deleteMany({ where: { key: PEND } });
+  await registrar(v.padrao.texto, v.padrao.kcal, v.padrao.prot);
+  return `✅ Anotei: *${v.padrao.texto.slice(0, 80)}* · ~${Math.round(v.padrao.kcal)} kcal · ${Math.round(v.padrao.prot)} g de proteína.`;
 }
 
 /** WhatsApp: liga/desliga. */

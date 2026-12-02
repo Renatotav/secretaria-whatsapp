@@ -44,7 +44,7 @@ async function somar(itens: Item[]) {
   return { kcal, prot, linhas };
 }
 
-async function registrar(texto: string, kcal: number, prot: number, faixa?: [number, number]) {
+export async function registrar(texto: string, kcal: number, prot: number, faixa?: [number, number]) {
   await prisma.corpoLog.create({ data: { kind: "comida", value: Math.round(kcal), note: JSON.stringify({ texto: texto.slice(0, 200), prot: Math.round(prot), ...(faixa ? { faixa } : {}) }), at: todayBRT() } });
 }
 
