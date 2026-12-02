@@ -980,3 +980,10 @@ test("'comi' responde o lembrete; 'sim' sozinho não (é das compras) (02/12)", 
   assert.ok(re.test("comi") && re.test("Comi o de sempre") && re.test("sim, comi"));
   assert.ok(!re.test("sim") && !re.test("comi 2 coxinhas"));
 });
+
+test("'Lanche antes da academia:' e 'pré-treino:' são refeições (02/12)", async () => {
+  const { refeicoesDoTexto } = await import("../src/lib/comida");
+  const r = refeicoesDoTexto("Lanche da tarde: receita do cuscuz.\nLanche antes da academia: mingau e 1 banana.\nPós-treino: 2 ovos cozidos");
+  assert.deepEqual(r.map((x) => x.texto), ["receita do cuscuz", "mingau e 1 banana", "2 ovos cozidos"]);
+});
+

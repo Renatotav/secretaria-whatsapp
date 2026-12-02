@@ -126,7 +126,7 @@ async function estimarVarios(refeicoes: string[], opts: ProviderOptions): Promis
 }
 
 // O dia inteiro numa mensagem (01/12: "Café da manhã: … Almoço: … Lanche: … Noite: receita do cuscuz" foi parar no diário).
-const REFEICAO_RE = /(?:^|\n|\.\s+)\s*(caf[eé]\s+da\s+manh[aã]|almo[cç]o|lanche(?:\s+da\s+(?:manh[aã]|tarde|noite))?(?:\s+[àa]s?\s+\d{1,2}\s*(?:h|horas?|horaz)?)?|jantar|janta|noite|ceia)\s*:\s*/gi;
+const REFEICAO_RE = /(?:^|\n|\.\s+)\s*(caf[eé]\s+da\s+manh[aã]|almo[cç]o|lanche(?:\s+da\s+(?:manh[aã]|tarde|noite))?(?:\s+[àa]s?\s+\d{1,2}\s*(?:h|horas?|horaz)?)?(?:\s+(?:antes|depois)\s+d[ao]\s+(?:academia|treino))?|pr[eé][\s-]?treino|p[oó]s[\s-]?treino|jantar|janta|noite|ceia)\s*:\s*/gi;
 
 /** "Café da manhã: …\nAlmoço: …" → [{ refeicao, texto }]; menos de 2 refeições = não é o dia inteiro. */
 // Falado (áudio, sem dois-pontos): "de manhã comi pão e ovo, no almoço arroz e frango e à noite o cuscuz".
