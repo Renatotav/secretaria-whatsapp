@@ -1238,7 +1238,7 @@ export default function FinancePage() {
  * fechamento da fatura sem mexer no que já está comprometido. Mesma conta do WhatsApp.
  */
 function LivreParaGastar() {
-  const [d, setD] = useState<{ livre: number; ate: string; dias: number; mes: string; estimado: boolean; vales: number } | null>(null);
+  const [d, setD] = useState<{ livre: number; ate: string; dias: number; mes: string; estimado: boolean; vales: number; pesa?: { categoria: string; valor: number }[] } | null>(null);
   useEffect(() => {
     fetch("/api/finance/livre").then((r) => (r.ok ? r.json() : null)).then(setD).catch(() => {});
   }, []);
@@ -1262,6 +1262,12 @@ function LivreParaGastar() {
           </span>
         )}
       </div>
+      {neg && d.pesa && d.pesa.length > 0 && (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", fontSize: 13 }}>
+          <span style={{ color: "var(--text-muted)" }}>Pesa mais:</span>
+          {d.pesa.map((p) => <span key={p.categoria} style={{ padding: "2px 8px", borderRadius: 999, background: "var(--bg-hover)", fontVariantNumeric: "tabular-nums" }}>{p.categoria} {formatMoney(p.valor)}</span>)}
+        </div>
+      )}
       <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
         {neg ? `${d.mes[0].toUpperCase()}${d.mes.slice(1)} já está ${formatMoney(-d.livre)} acima do salário${d.estimado ? " (estimado)" : ""}: o que entrar no cartão até ${ate} soma nisso. Comida, no VR.` : `O que sobra do salário de ${d.mes} depois das contas e faturas${d.estimado ? " (salário estimado)" : ""}.`}
       </p>
