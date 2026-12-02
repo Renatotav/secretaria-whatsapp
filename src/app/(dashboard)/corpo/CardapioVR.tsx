@@ -14,7 +14,7 @@ const fmt = (v: number, c = 0) => v.toLocaleString("pt-BR", { maximumFractionDig
 
 /** Nutrição › Cardápio da semana no VR (01/12): refeições com 2 opções, o dia em macros e micros, compras no VR. */
 export function CardapioVR() {
-  const [d, setD] = useState<{ cardapio: Cardapio | null; metas: Metas } | null>(null);
+  const [d, setD] = useState<{ cardapio: Cardapio | null; metas: Metas; preferencias?: string } | null>(null);
   const [op, setOp] = useState<0 | 1>(0);
   const [pedido, setPedido] = useState("");
   const [ocupado, setOcupado] = useState(false);
@@ -115,8 +115,9 @@ export function CardapioVR() {
         </>
       )}
 
+      {d.preferencias && <span style={{ fontSize: 13 }}>📌 Fixo: <em>{d.preferencias}</em> <span style={{ color: "var(--text-muted)" }}>(escreva outro pedido para trocar)</span></span>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <input value={pedido} onChange={(e) => setPedido(e.target.value)} maxLength={200} placeholder="Algum pedido? (ex.: mais barato, sem peixe)" aria-label="Pedido para o cardápio" style={{ flex: "1 1 200px" }} />
+        <input value={pedido} onChange={(e) => setPedido(e.target.value)} maxLength={200} placeholder="Pedido fixo (ex.: café da manhã sempre o mingau)" aria-label="Pedido para o cardápio" style={{ flex: "1 1 200px" }} />
         <button type="button" disabled={ocupado} className="btn-primary" style={{ fontSize: 13, padding: "8px 14px" }} onClick={montar}>{ocupado ? "Montando… (até 1 min)" : c ? "Montar de novo" : "Montar cardápio da semana"}</button>
       </div>
       {msg && <span style={{ fontSize: 13 }}>{msg}</span>}

@@ -3,7 +3,7 @@ import { isAuthenticated, isAuthenticatedOuPersonal } from "@/lib/auth";
 import { withErrorHandling } from "@/lib/api-handler";
 import { prisma } from "@/lib/prisma";
 import { getProviderOpts } from "@/lib/owner-notify";
-import { cardapioSalvo, gerarCardapio } from "@/lib/cardapio-vr";
+import { cardapioSalvo, gerarCardapio, preferenciasCardapio } from "@/lib/cardapio-vr";
 import { METAS_DIA } from "@/lib/nutricao";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export const maxDuration = 120;
 /** Cardápio da semana no VR (dono e personal). */
 export const GET = withErrorHandling(async (request: Request) => {
   if (!(await isAuthenticatedOuPersonal(request))) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
-  return NextResponse.json({ cardapio: await cardapioSalvo(), metas: METAS_DIA });
+  return NextResponse.json({ cardapio: await cardapioSalvo(), metas: METAS_DIA, preferencias: await preferenciasCardapio() });
 });
 
 // Montar de novo usa a IA (crédito do dono): o personal pode, até 3 vezes por dia.

@@ -24,7 +24,17 @@ export async function cardapioSalvo(): Promise<Cardapio | null> {
   return (r?.value as Cardapio | undefined) ?? null;
 }
 
-export async function gerarCardapio(opts: ProviderOptions, pedido = ""): Promise<Cardapio> {
+const KEY_PREF = "cardapio:preferencias";
+/** O que ele fixou ("café da manhã sempre o mingau"): vale em todo cardápio até ele trocar. */
+export async function preferenciasCardapio(): Promise<string> {
+  const r = await prisma.flowState.findUnique({ where: { key: KEY_PREF } });
+  return ((r?.value as { texto?: string } | undefined)?.texto ?? "").trim();
+}
+
+export async function gerarCardapio(opts: ProviderOptions, pedidoNovo = ""): Promise<Cardapio> {
+  // Pedido novo vira a preferência guardada; vazio usa a guardada (02/12: "vai ser diário, quero praticidade").
+  if (pedidoNovo.trim()) await prisma.flowState.upsert({ where: { key: KEY_PREF }, create: { key: KEY_PREF, value: { texto: pedidoNovo.trim() } }, update: { value: { texto: pedidoNovo.trim() } } });
+  const pedido = pedidoNovo.trim() || (await preferenciasCardapio());
   const hoje = todayBRT();
   const [taco, receitas, numeros, itens] = await Promise.all([
     prisma.alimento.findMany({ select: { id: true, nome: true }, orderBy: { id: "asc" } }),
@@ -46,14 +56,14 @@ export async function gerarCardapio(opts: ProviderOptions, pedido = ""): Promise
     [{
       role: "user",
       content: extra +
-        `Monte o cardápio da semana dele (repete a semana toda; ele cozinha simples, airfryer e fogão). ${pedido ? `Pedido dele: "${pedido}". ` : ""}` +
+        `Monte o cardápio da semana dele (repete a semana toda; ele cozinha simples, airfryer e fogão, e prefere repetir o que já faz). ${pedido ? `Pedido fixo dele (obedeça sempre; se cita uma receita dele, use a receita pelo id nas duas opções daquela refeição): "${pedido}". ` : ""}` +
         `Meta por dia: ${metaKcal ? `~${metaKcal} kcal` : "perder peso"}${metaProt ? `, ~${metaProt} g de proteína` : ""}, fibra ~30 g, pouco sódio. Comer limpo: comida de verdade, quase nada ultraprocessado (nada de nuggets, salgadinho, embutido). ` +
         `Dinheiro: só o VR, ~R$ ${VR_SEMANA.toFixed(2)} por semana para tudo. Use o que ele já compra (preços reais das notas abaixo) e inclua feijão, legumes e fruta para fibra, potássio e vitamina C.\n` +
         `4 refeições (Café da manhã, Almoço, Lanche, Jantar), cada uma com 2 opções diferentes. Quando servir, use as receitas dele pelo id.\n` +
         `Receitas dele: ${receitas.length ? receitas.map((r) => `${r.id} = ${r.nome} (${Math.round(r.porcao.kcal)} kcal, ${Math.round(r.porcao.proteina)} g prot)`).join("; ") : "nenhuma ainda"}.\n` +
         `Compras e preços recentes (nota fiscal): ${precos.join("; ") || "sem notas"}.\n\n` +
         'Responda SÓ JSON: {"refeicoes":[{"refeicao":"Café da manhã","opcoes":[{"nome":"Cuscuz de airfryer","receitaId":"id ou null","minutos":20,"ingredientes":[{"texto":"80 g de flocão","alimentoId":33,"gramas":80}],"preparo":["passo curto"]}]}],"compras":[{"item":"Filé de peito de frango","quantidade":"1,5 kg","preco":39.0}],"dicas":["frase curta"]}\n' +
-        "Ingredientes: alimentoId da TACO abaixo no estado em que entra (cru se vai cozinhar); água/sal/temperos sem id e 0 g. Equivalências: flocão = 'Farinha, de milho, amarela'; queijo coalho = 'Queijo, minas, meia cura'. Compras: a semana inteira, preço estimado pelos preços das notas; total até o VR da semana. Dicas: até 3, práticas (preparar marmita, congelar frango cozido).\n\nTACO (id|nome):\n" +
+        "Ingredientes: alimentoId da TACO abaixo no estado em que entra (cru se vai cozinhar); água/sal/temperos sem id e 0 g. Equivalências: flocão = 'Farinha, de milho, amarela'; queijo coalho = 'Queijo, minas, meia cura'; granola = 'Aveia, flocos, crua'. Compras: a semana inteira, preço estimado pelos preços das notas; total até o VR da semana. Dicas: até 3, práticas (preparar marmita, congelar frango cozido).\n\nTACO (id|nome):\n" +
         taco.map((a) => `${a.id}|${a.nome}`).join("\n"),
     }],
     "Você é nutricionista prática e econômica. Português do Brasil. Sem sermão, sem citar médico ou remédio.",
@@ -117,7 +127,8 @@ export function resumoCardapio(c: Cardapio): string {
 export async function applyCardapioCommand(text: string, opts: ProviderOptions): Promise<string | null> {
   const t = text.trim();
   if (/^\s*(?:monta|faz|gera|refaz|novo)\s+(?:o\s+|um\s+|meu\s+)?card[aá]pio\s+(?:da\s+semana|do\s+vr|no\s+vr|semanal)\b/i.test(t) || /^\s*card[aá]pio\s+(?:da\s+semana|do\s+vr|no\s+vr)\s*\??$/i.test(t)) {
-    const c = await gerarCardapio(opts, t).catch(() => null);
+    const extra = t.replace(/^\s*(?:monta|faz|gera|refaz|novo)?\s*(?:o\s+|um\s+|meu\s+)?card[aá]pio\s+(?:da\s+semana|do\s+vr|no\s+vr|semanal)\s*[,:.-]?\s*/i, "").trim();
+    const c = await gerarCardapio(opts, extra).catch(() => null);
     return c ? resumoCardapio(c) : "🥗 Não consegui montar o cardápio agora. Tente de novo em alguns minutos.";
   }
   if (/^\s*(?:meu\s+)?card[aá]pio\s*\??$/i.test(t)) {
