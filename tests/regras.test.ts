@@ -907,3 +907,16 @@ test("Tendência do peso: suaviza a oscilação da balança (01/12)", async () =
   assert.equal(tendenciaPeso([{ at: d(1), value: 112 }, { at: d(8), value: 110 }])[1], 111);
   assert.deepEqual(tendenciaPeso([]), []);
 });
+
+test("Receitas: reconhece receita colada e soma micros pela TACO (01/12)", async () => {
+  const { pareceReceita } = await import("../src/lib/receitas");
+  const { somaNutrientes } = await import("../src/lib/nutricao");
+  assert.equal(pareceReceita("Cuscuz\nIngredientes:\n* 80 g de flocão\n* 2 ovos\nModo de Preparo:\n* misture e asse na airfryer por 10 minutos"), true);
+  assert.equal(pareceReceita("comi 2 coxinhas"), false);
+  // 200 g de feijão carioca cozido (id 561): 152 kcal, 9,6 g proteína, 54 mg de cálcio, 510 mg de potássio.
+  const n = somaNutrientes([{ alimento: { id: 561, kcal: 76, proteina: 4.8, carbo: 13.6, gordura: 0.5, fibra: 8.5 }, gramas: 200 }]);
+  assert.equal(n.kcal, 152);
+  assert.equal(n.proteina, 9.6);
+  assert.equal(n.calcio, 54);
+  assert.equal(n.potassio, 510);
+});
