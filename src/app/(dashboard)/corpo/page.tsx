@@ -15,6 +15,7 @@ type Numeros = {
   perfil: { altura: number; idade: number; sexo: "M" | "F" } | null;
   imc: { valor: number; faixa: string } | null;
   kcal: { tmb: number; fator: number; gasto: number; meta: number } | null;
+  gastoReal: { gasto: number; dias: number } | null;
   porSemana: number | null;
   previsao: string | null;
   academiaPorSemana: number;
@@ -109,7 +110,7 @@ function Painel({ d, recarregar }: { d: Dados; recarregar: () => void }) {
             <li><em>meta de peso 95</em></li>
             <li><em>perfil 1,78 m 38 anos homem</em> — para IMC e calorias</li>
           </ol>
-          <span style={muted}>Depois: <em>comi 2 coxinhas</em>, <em>supino 3x10 40kg</em>, <em>corri 5 km</em>, <em>calorias da banana</em>.</span>
+          <span style={muted}>Depois: <em>comi mingau</em>, <em>supino 3x10 40kg</em>, <em>corri 5 km</em>, <em>calorias da banana</em>.</span>
         </div>
       )}
       {/* O número que importa: o peso, e o caminho até a meta. */}
@@ -169,7 +170,7 @@ function Painel({ d, recarregar }: { d: Dados; recarregar: () => void }) {
               {metaProt != null && <Anel pct={protHoje / metaProt} cor="var(--accent)" valor={`${n(protHoje)} g`} rotulo={`proteína / ${n(metaProt)} g`} />}
             </div>
           )}
-          <span style={muted}>{metaK == null ? (papel === "personal" ? "sem meta de calorias ainda" : "Mande o perfil para ter a meta: perfil 1,78 m 38 anos homem") : hoje <= metaK ? `sobram ~${n(metaK - hoje)} kcal` : `passou ~${n(hoje - metaK)} kcal`}{d.cardioHoje > 0 ? ` · 🏃 queimou ~${n(d.cardioHoje)} no cardio` : ""}{papel === "personal" ? "" : " · anote com: comi 2 coxinhas"}</span>
+          <span style={muted}>{metaK == null ? (papel === "personal" ? "sem meta de calorias ainda" : "Mande o perfil para ter a meta: perfil 1,78 m 38 anos homem") : hoje <= metaK ? `sobram ~${n(metaK - hoje)} kcal` : `passou ~${n(hoje - metaK)} kcal`}{d.cardioHoje > 0 ? ` · 🏃 queimou ~${n(d.cardioHoje)} no cardio` : ""}{papel === "personal" ? "" : " · anote com: comi mingau"}</span>
         </div>
         <div className="surge" style={{ ...card, display: "grid", gap: 10, animationDelay: "160ms" }}>
           <h2 style={{ fontSize: 15, fontWeight: 600 }}>📅 Esta semana</h2>
@@ -198,7 +199,7 @@ function Painel({ d, recarregar }: { d: Dados; recarregar: () => void }) {
         <details style={{ fontSize: 13, color: "var(--text-muted)" }}>
           <summary style={{ cursor: "pointer" }}>
             {d.numeros.imc && <>IMC <strong style={{ color: "var(--text)" }}>{n(d.numeros.imc.valor, 1)}</strong> ({d.numeros.imc.faixa})</>}
-            {d.numeros.kcal && <> · seu corpo gasta ~<strong style={{ color: "var(--text)" }}>{n(d.numeros.kcal.gasto)}</strong> kcal · meta <strong style={{ color: "var(--text)" }}>{n(d.numeros.kcal.meta)}</strong></>} · como calculo
+            {d.numeros.kcal && <> · seu corpo gasta ~<strong style={{ color: "var(--text)" }}>{n(d.numeros.kcal.gasto)}</strong> kcal{d.numeros.gastoReal && <> (pelos seus dados: ~<strong style={{ color: "var(--accent)" }}>{n(d.numeros.gastoReal.gasto)}</strong>, {d.numeros.gastoReal.dias} dias)</>} · meta <strong style={{ color: "var(--text)" }}>{n(d.numeros.kcal.meta)}</strong></>} · como calculo
           </summary>
           {d.numeros.kcal && <p style={{ marginTop: 6, lineHeight: 1.5 }}>Gasto em repouso (Mifflin-St Jeor) {n(d.numeros.kcal.tmb)} kcal × {n(d.numeros.kcal.fator, 3)} de atividade ({n(d.numeros.academiaPorSemana, 1)} dia(s) de academia por semana) = {n(d.numeros.kcal.gasto)} kcal. A meta tira 500 kcal por dia. São estimativas: o ritmo do peso é quem confirma.</p>}
         </details>
@@ -340,7 +341,7 @@ function Comidas({ c, meta }: { c: Dados["comidas"]; meta: number | null }) {
       <h2 style={{ fontSize: 15, fontWeight: 600 }}>🍽️ O que comi</h2>
       {!dias.length && (
         <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
-          {papel === "personal" ? "Ainda sem comida registrada nesta semana." : <>No WhatsApp: <em>comi 2 coxinhas e uma coca</em> · foto do prato com a legenda <em>comi isso</em> · <em>quanto comi hoje?</em> · <em>monta meu cardápio</em> · <em>o que cozinho hoje?</em></>}
+          {papel === "personal" ? "Ainda sem comida registrada nesta semana." : <>No WhatsApp: <em>comi arroz, feijão e frango</em> · foto do prato com a legenda <em>comi isso</em> · <em>quanto comi hoje?</em> · <em>monta meu cardápio</em> · <em>o que cozinho hoje?</em></>}
         </p>
       )}
       {dias.map(([d, v]) => (

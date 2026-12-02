@@ -14,7 +14,8 @@ const DIA = 86_400_000;
 const k = (v: number) => Math.round(v).toLocaleString("pt-BR");
 
 /** "comi 2 coxinhas", "almocei arroz, feijão e frango", "jantei pizza" — sem dinheiro no meio. */
-export const COMI_RE = /^\s*(?:hoje\s+)?(?:eu\s+)?(?:comi|almocei|jantei|lanchei|merendei|tomei\s+caf[eé](?:\s+da\s+manh[aã])?|caf[eé]\s+da\s+manh[aã]\s*:|bebi)\b\s*:?\s*(.{2,300})$/i;
+// Também do jeito falado no áudio (02/12): "hoje no almoço eu comi arroz", "de manhã comi pão e ovo".
+export const COMI_RE = /^\s*(?:hoje\s+)?(?:(?:no|na|de|pela|[àa])\s+(?:caf[eé](?:\s+da\s+manh[aã])?|almo[cç]o|jantar|janta|lanche(?:\s+da\s+(?:manh[aã]|tarde|noite))?|manh[aã]|tarde|noite)\s*,?\s*)?(?:eu\s+)?(?:comi|almocei|jantei|lanchei|merendei|tomei\s+caf[eé](?:\s+da\s+manh[aã])?|caf[eé]\s+da\s+manh[aã]\s*:|bebi)\b\s*:?\s*([\s\S]{2,300})$/i;
 export function ehComida(t: string): string | null {
   if (/\b\d+(?:[.,]\d+)?\s*(?:reais|conto|contos)\b|r\$|\b(pix|cart[aã]o|d[eé]bito|no vr|dinheiro|paguei|gastei)\b/i.test(t)) return null;
   // "almocei 25" é gasto sem meio, não refeição.
@@ -115,12 +116,20 @@ async function estimar(comeu: string, opts: ProviderOptions): Promise<{ kcal: nu
 const REFEICAO_RE = /(?:^|\n|\.\s+)\s*(caf[eé]\s+da\s+manh[aã]|almo[cç]o|lanche(?:\s+da\s+(?:manh[aã]|tarde|noite))?(?:\s+[àa]s?\s+\d{1,2}\s*(?:h|horas?|horaz)?)?|jantar|janta|noite|ceia)\s*:\s*/gi;
 
 /** "Café da manhã: …\nAlmoço: …" → [{ refeicao, texto }]; menos de 2 refeições = não é o dia inteiro. */
+// Falado (áudio, sem dois-pontos): "de manhã comi pão e ovo, no almoço arroz e frango e à noite o cuscuz".
+const FALADO_RE = /(?:^|[,.;\n]|\be\b|\bdepois\b)\s*(?:no|na|de|pela|[àa])\s+(caf[eé](?:\s+da\s+manh[aã])?|almo[cç]o|jantar|janta|lanche(?:\s+da\s+(?:manh[aã]|tarde|noite))?|manh[aã]|tarde|noite)\s*,?\s*(?:eu\s+)?(?:comi|almocei|jantei|lanchei|tomei)?\s*/gi;
+const NOME_FALADO: Record<string, string> = { "manha": "Café da manhã", "manhã": "Café da manhã", "tarde": "Lanche da tarde", "noite": "Noite", "janta": "Jantar" };
+
 export function refeicoesDoTexto(t: string): { refeicao: string; texto: string }[] {
-  const marcas = [...t.matchAll(REFEICAO_RE)];
+  let marcas = [...t.matchAll(REFEICAO_RE)];
+  // Sem "Almoço:" com dois-pontos: tenta o jeito falado, só se tem verbo de comer e nada de dinheiro.
+  if (marcas.length < 2 && /\b(comi|almocei|jantei|lanchei|tomei)\b/i.test(t) && !/r\$|\breais\b|\b(paguei|gastei|pix|cart[aã]o)\b/i.test(t)) {
+    marcas = [...t.matchAll(FALADO_RE)].map((m) => Object.assign(m, { 1: NOME_FALADO[m[1].toLowerCase()] ?? m[1] })) as typeof marcas;
+  }
   if (marcas.length < 2) return [];
   return marcas.map((m, i) => ({
-    refeicao: m[1].replace(/\s+/g, " ").trim(),
-    texto: t.slice(m.index! + m[0].length, i + 1 < marcas.length ? marcas[i + 1].index : undefined).trim().replace(/[.\s]+$/, ""),
+    refeicao: m[1].replace(/\s+/g, " ").trim().replace(/^./, (c) => c.toUpperCase()),
+    texto: t.slice(m.index! + m[0].length, i + 1 < marcas.length ? marcas[i + 1].index : undefined).trim().replace(/^(?:e|eu|comi)\s+/i, "").replace(/[.,;\s]+$/, "").replace(/\s+e$/i, ""),
   })).filter((r) => r.texto.length >= 2);
 }
 

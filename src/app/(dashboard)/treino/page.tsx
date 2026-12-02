@@ -378,6 +378,7 @@ function Rotinas({ d, recarregar }: { d: Dados; recarregar: () => void }) {
   return (
     <>
       {msg && <div role="status" style={{ ...card, borderColor: "var(--success)" }}>{msg}</div>}
+      {d.rotinas.length === 0 && <RotinasProntas recarregar={recarregar} />}
       {d.rotinas.map((r) => (
         <button key={r.id} type="button" onClick={() => setEdit(r)} className="surge" style={{ ...card, textAlign: "left", cursor: "pointer", color: "inherit", font: "inherit", display: "grid", gap: 6 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
@@ -572,4 +573,28 @@ function Cronometro({ desde }: { desde: string }) {
   const seg = Math.max(0, Math.min(3 * 3600, Math.floor((agora - new Date(desde).getTime()) / 1000)));
   const h = Math.floor(seg / 3600), m = Math.floor((seg % 3600) / 60), x = seg % 60;
   return <span style={{ fontVariantNumeric: "tabular-nums", color: "var(--accent)", fontWeight: 600 }}>⏱ {h ? `${h}:${String(m).padStart(2, "0")}` : m}:{String(x).padStart(2, "0")}</span>;
+}
+
+/** Sem rotina ainda (02/12): três prontas para iniciante, em um toque; dá para editar depois. */
+function RotinasProntas({ recarregar }: { recarregar: () => void }) {
+  const [ocupado, setOcupado] = useState(false);
+  const modelos = [
+    { nome: "A · Peito e tríceps", dia: "Segunda", ex: "supino na máquina, supino inclinado, voador, tríceps na polia (corda e barra), prancha" },
+    { nome: "B · Costas e bíceps", dia: "Quarta", ex: "puxada frontal, remada baixa, remada na máquina, rosca alternada, rosca martelo, abdominal" },
+    { nome: "C · Pernas e ombros", dia: "Sexta", ex: "leg press, extensora, flexora, panturrilha, desenvolvimento na máquina, elevação lateral" },
+  ];
+  return (
+    <div className="surge" style={{ ...card, display: "grid", gap: 10, borderColor: "var(--accent-border)" }}>
+      <strong style={{ fontSize: 16 }}>Começar com rotinas prontas</strong>
+      <span style={{ fontSize: 13, color: "var(--text-muted)" }}>Três treinos para iniciante, 3 vezes por semana, com máquinas e polias. Depois é só mandar <em>fiz o treino</em> no WhatsApp. O personal pode ajustar.</span>
+      {modelos.map((m) => (
+        <div key={m.nome} style={{ display: "grid", gap: 2, borderTop: "1px solid var(--border)", paddingTop: 8 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><strong style={{ fontSize: 14 }}>{m.nome}</strong><span style={{ fontSize: 13, color: "var(--accent)", fontWeight: 600 }}>{m.dia}</span></div>
+          <span style={{ fontSize: 13, color: "var(--text-muted)" }}>{m.ex}</span>
+        </div>
+      ))}
+      <button type="button" disabled={ocupado} style={{ ...btn, justifySelf: "start", padding: "10px 16px" }}
+        onClick={async () => { setOcupado(true); await post({ acao: "rotinasProntas" }).catch(() => null); setOcupado(false); recarregar(); }}>{ocupado ? "Criando…" : "Usar estas 3 rotinas"}</button>
+    </div>
+  );
 }

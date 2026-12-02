@@ -12,3 +12,25 @@ export function tendenciaPeso(pesos: { at: string; value: number }[]): number[] 
   }
   return out.map((v) => Math.round(v * 10) / 10);
 }
+
+/**
+ * Gasto real pelos dados dele (02/12/2026, ideia de apps de dieta adaptativos): média do que comeu nos dias
+ * registrados menos o que a tendência do peso mudou (1 kg ≈ 7.700 kcal). Só com dados suficientes
+ * (≥ 10 dias de comida e ≥ 4 pesagens cobrindo ≥ 10 dias, nas últimas 3 semanas); antes disso, null.
+ */
+export function gastoPelosDados(
+  pesos: { at: string; value: number }[],
+  comidas: { at: string; kcal: number }[],
+  hoje = new Date(),
+): { gasto: number; dias: number } | null {
+  const desde = hoje.getTime() - 21 * 86_400_000;
+  const p = pesos.filter((x) => new Date(x.at).getTime() >= desde).sort((a, b) => a.at.localeCompare(b.at));
+  const porDia = new Map<string, number>();
+  for (const c of comidas) if (new Date(c.at).getTime() >= desde) porDia.set(c.at.slice(0, 10), (porDia.get(c.at.slice(0, 10)) ?? 0) + c.kcal);
+  if (porDia.size < 10 || p.length < 4) return null;
+  const dias = (new Date(p.at(-1)!.at).getTime() - new Date(p[0].at).getTime()) / 86_400_000;
+  if (dias < 10) return null;
+  const t = tendenciaPeso(p);
+  const comeu = [...porDia.values()].reduce((s, v) => s + v, 0) / porDia.size;
+  return { gasto: Math.round(comeu - ((t.at(-1)! - t[0]) * 7700) / dias), dias: porDia.size };
+}

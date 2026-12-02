@@ -20,6 +20,7 @@ import { avisoMetadeScooter, odoReminder } from "./scooter";
 import { creditWarning } from "./ai-credit";
 import { billsDueSpeech, notifyOwner } from "./message-handlers";
 import { perguntarDiario } from "./diario-checkin";
+import { SLOTS, lembreteRefeicao } from "./lembrete-refeicao";
 import { applyMonthResultToReserve, invoiceEveSpeech, notifyAffordableWishes } from "./finance-commands";
 import { pruneProcessedMessages, pruneContactMessages } from "./flow-state";
 import { buildWorkBriefing, buildWorkNewAlerts, meetingTicketBrief } from "./work";
@@ -44,7 +45,8 @@ let lastBuddyInvoiceDate = "";
 let lastInvoiceEveDate = "";
 let lastWorkAlertSlot = "";
 let lastEscalaSync: number | null = null; // fim da última cópia do escala já vista
-let lastCheckinSlot = ""; // "2026-11-27 manha": pergunta do diário já feita
+let lastCheckinSlot = "";
+let lastRefeicaoSlot = ""; // "2026-12-02 13:40": lembrete de refeição já conferido // "2026-11-27 manha": pergunta do diário já feita
 let lastAnsweredRequest = 0; // pedido do botão já respondido ("nada novo" sai uma vez só)
 
 let ticking = false; // uma volta por vez: se a anterior ainda roda, pula esta
@@ -75,12 +77,13 @@ async function loadFlags(): Promise<void> {
   if (f.lastInvoiceEveDate !== undefined) lastInvoiceEveDate = f.lastInvoiceEveDate as typeof lastInvoiceEveDate;
   if (f.lastWorkAlertSlot !== undefined) lastWorkAlertSlot = f.lastWorkAlertSlot as typeof lastWorkAlertSlot;
   if (f.lastEscalaSync !== undefined) lastEscalaSync = f.lastEscalaSync as typeof lastEscalaSync;
+  if (f.lastRefeicaoSlot !== undefined) lastRefeicaoSlot = f.lastRefeicaoSlot as typeof lastRefeicaoSlot;
   if (f.lastCheckinSlot !== undefined) lastCheckinSlot = f.lastCheckinSlot as typeof lastCheckinSlot;
   if (f.lastAnsweredRequest !== undefined) lastAnsweredRequest = f.lastAnsweredRequest as typeof lastAnsweredRequest;
-  flagsJson = JSON.stringify({ lastSummaryDate, lastWeeklyDate, lastFinanceReminderDate, lastMonthClosingDate, lastWishCheckDate, lastReminderHour, lastWorkBriefDate, lastMorningDate, lastTireDate, lastSalaryNudgeDate, lastCreditWarnDate, lastForecastRollDate, lastBuddyInvoiceDate, lastInvoiceEveDate, lastWorkAlertSlot, lastEscalaSync, lastAnsweredRequest, lastCheckinSlot });
+  flagsJson = JSON.stringify({ lastSummaryDate, lastWeeklyDate, lastFinanceReminderDate, lastMonthClosingDate, lastWishCheckDate, lastReminderHour, lastWorkBriefDate, lastMorningDate, lastTireDate, lastSalaryNudgeDate, lastCreditWarnDate, lastForecastRollDate, lastBuddyInvoiceDate, lastInvoiceEveDate, lastWorkAlertSlot, lastEscalaSync, lastAnsweredRequest, lastCheckinSlot, lastRefeicaoSlot });
 }
 async function saveFlags(): Promise<void> {
-  const json = JSON.stringify({ lastSummaryDate, lastWeeklyDate, lastFinanceReminderDate, lastMonthClosingDate, lastWishCheckDate, lastReminderHour, lastWorkBriefDate, lastMorningDate, lastTireDate, lastSalaryNudgeDate, lastCreditWarnDate, lastForecastRollDate, lastBuddyInvoiceDate, lastInvoiceEveDate, lastWorkAlertSlot, lastEscalaSync, lastAnsweredRequest, lastCheckinSlot });
+  const json = JSON.stringify({ lastSummaryDate, lastWeeklyDate, lastFinanceReminderDate, lastMonthClosingDate, lastWishCheckDate, lastReminderHour, lastWorkBriefDate, lastMorningDate, lastTireDate, lastSalaryNudgeDate, lastCreditWarnDate, lastForecastRollDate, lastBuddyInvoiceDate, lastInvoiceEveDate, lastWorkAlertSlot, lastEscalaSync, lastAnsweredRequest, lastCheckinSlot, lastRefeicaoSlot });
   if (json === flagsJson) return;
   const value = JSON.parse(json);
   await prisma.flowState.upsert({ where: { key: FLAGS_KEY }, create: { key: FLAGS_KEY, value }, update: { value } });
@@ -360,6 +363,18 @@ export function startScheduler(): void {
           if (aviso) await notifyOwner(config, aviso);
         } catch (err) {
           console.error("[scooter] aviso da metade falhou", err);
+        }
+      }
+
+      // Lembrete de refeição (02/12): só se ainda não registrou aquela refeição.
+      const slotRef = SLOTS.find((x) => x.hhmm === hhmm);
+      if (slotRef && lastRefeicaoSlot !== `${todayDate} ${hhmm}` && config.ownerPhone) {
+        lastRefeicaoSlot = `${todayDate} ${hhmm}`;
+        try {
+          const msg = await lembreteRefeicao(slotRef, now);
+          if (msg) await notifyOwner(config, msg);
+        } catch (err) {
+          console.error("[refeição] lembrete falhou", err);
         }
       }
 

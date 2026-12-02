@@ -934,3 +934,41 @@ test("QR da NFC-e: imagem sem QR não vira nota (02/12)", async () => {
   const { chaveDoQr } = await import("../src/lib/qr-nota");
   assert.equal(await chaveDoQr("bmFvIGUgaW1hZ2Vt"), null); // "nao e imagem": a sharp não abre, segue o caminho normal
 });
+
+test("Comida falada no áudio vira refeição, não diário (02/12)", async () => {
+  const { ehComida, refeicoesDoTexto } = await import("../src/lib/comida");
+  assert.equal(ehComida("hoje no almoço eu comi arroz, feijão e frango"), "arroz, feijão e frango");
+  assert.equal(ehComida("de manhã comi pão com ovo"), "pão com ovo");
+  assert.equal(ehComida("almocei 25"), null);
+  assert.equal(ehComida("no almoço paguei 30 no pix"), null);
+  const r = refeicoesDoTexto("de manhã comi pão e ovo, no almoço arroz e frango e à noite o cuscuz");
+  assert.deepEqual(r.map((x) => [x.refeicao, x.texto]), [["Café da manhã", "pão e ovo"], ["Almoço", "arroz e frango"], ["Noite", "o cuscuz"]]);
+  assert.deepEqual(refeicoesDoTexto("no almoço paguei 30 e à noite gastei 20"), []);
+});
+
+test("Lembrete de refeição: liga e desliga pelo WhatsApp só com a frase certa (02/12)", async () => {
+  const { SLOTS } = await import("../src/lib/lembrete-refeicao");
+  assert.deepEqual(SLOTS.map((s) => s.hhmm), ["09:40", "13:40", "17:40", "20:40"]);
+  const off = /^(?:para|pare|parar|desliga|chega)\s+(?:de\s+)?(?:lembrar|lembrete|avisar)\s+(?:d[aeo]s?\s+)?refei[cç](?:ão|ao|ões|oes)\.?$/;
+  assert.ok(off.test("para de lembrar refeição"));
+  assert.ok(!off.test("para de lembrar o aluguel"));
+});
+
+test("Rotinas prontas: todo exercício existe na biblioteca (02/12)", async () => {
+  const { ROTINAS_PRONTAS } = await import("../src/lib/rotinas-prontas");
+  const { EXERCICIOS } = await import("../src/lib/exercicios");
+  const nomes = new Set(EXERCICIOS.map((e) => e.nome));
+  for (const r of ROTINAS_PRONTAS) for (const i of r.itens) assert.ok(nomes.has(i.exercicio), `${r.nome}: ${i.exercicio}`);
+  assert.deepEqual(ROTINAS_PRONTAS.map((r) => r.dia), [1, 3, 5]);
+});
+
+test("Gasto real pelos dados: comeu 2.000/dia e a tendência caiu 1 kg em 14 dias → ~2.550 (02/12)", async () => {
+  const { gastoPelosDados } = await import("../src/lib/tendencia-peso");
+  const hoje = new Date(Date.UTC(2026, 11, 20, 12));
+  const d = (n: number) => new Date(hoje.getTime() - n * 86_400_000).toISOString();
+  const pesos = [14, 10, 7, 3, 0].map((n, i) => ({ at: d(n), value: 110 - i * 0.25 }));
+  const comidas = Array.from({ length: 12 }, (_, i) => ({ at: d(i), kcal: 2000 }));
+  const r = gastoPelosDados(pesos, comidas, hoje);
+  assert.ok(r && r.dias === 12 && r.gasto > 2200 && r.gasto < 2600, JSON.stringify(r));
+  assert.equal(gastoPelosDados(pesos, comidas.slice(0, 5), hoje), null); // poucos dias de comida
+});

@@ -8,6 +8,7 @@ import { brlMsg as brl } from "./format";
 import { normalizeItemCategory } from "./finance-taxonomy";
 import { applyTreinoCommand, treinoPainel } from "./treino";
 import { applyCorrecaoCarga, applyFizOTreino } from "./treino-guiado";
+import { gastoPelosDados } from "./tendencia-peso";
 import { comprasNutriPorSemana } from "./nutri";
 
 const DIA = 86_400_000;
@@ -198,7 +199,9 @@ export async function corpoNumeros() {
     const semanas = (ult.value - metaPeso) / -porSemana;
     if (semanas < 520) previsao = new Date(hoje.getTime() + semanas * 7 * DIA).toISOString().slice(0, 10);
   }
-  return { perfil: pf, imc: ult && pf ? imc(ult.value, pf.altura) : null, kcal, porSemana, previsao, academiaPorSemana: acad28 / 4 };
+  const comidas = await prisma.corpoLog.findMany({ where: { kind: "comida", at: { gte: new Date(hoje.getTime() - 22 * DIA) } }, select: { at: true, value: true } });
+  const gastoReal = gastoPelosDados(pesos.map((x) => ({ at: x.at.toISOString(), value: x.value })), comidas.map((c) => ({ at: c.at.toISOString(), kcal: c.value ?? 0 })), hoje);
+  return { perfil: pf, imc: ult && pf ? imc(ult.value, pf.altura) : null, kcal, gastoReal, porSemana, previsao, academiaPorSemana: acad28 / 4 };
 }
 
 /** Média dos pesos dos últimos 7 dias até `ate` (a balança varia 1 kg de um dia para o outro). */
@@ -334,6 +337,50 @@ export async function corpoLinhaSemana(): Promise<string> {
   const antes = mediaSemana(pesos, inicio);
   const peso = agora != null ? `peso ${kg(agora)}${antes != null ? ` (${sinal(agora - antes)})` : ""}` : "sem peso na semana";
   return `💪 *Corpo:* ${peso} · academia ${academia} dia(s) · besteira e delivery ${brl(comida)}`;
+}
+
+/**
+ * Espelho da semana (02/12/2026, no resumo de domingo): comida registrada × meta, humor do diário e uma
+ * frase de parceiro pelo que deu certo. Só fatos da semana; sem cobrança.
+ */
+export async function espelhoSemana(hoje = todayBRT()): Promise<string[]> {
+  const desde = new Date(hoje.getTime() - 7 * DIA);
+  const [comidas, diario, academia, numeros, meta] = await Promise.all([
+    prisma.corpoLog.findMany({ where: { kind: "comida", at: { gte: desde } }, select: { at: true, value: true, note: true } }),
+    prisma.diaryEntry.findMany({ where: { date: { gte: desde }, source: { not: "claude" } }, select: { date: true, mood: true } }),
+    diasDeAcademia(7),
+    corpoNumeros().catch(() => null),
+    prisma.corpoLog.findFirst({ where: { kind: "meta" }, orderBy: { at: "desc" } }),
+  ]);
+  const out: string[] = [];
+  const porDia = new Map<string, { kcal: number; prot: number }>();
+  for (const c of comidas) {
+    const d = c.at.toISOString().slice(0, 10);
+    const p = (() => { try { return (JSON.parse(c.note || "{}") as { prot?: number }).prot ?? 0; } catch { return 0; } })();
+    const atual = porDia.get(d) ?? { kcal: 0, prot: 0 };
+    porDia.set(d, { kcal: atual.kcal + (c.value ?? 0), prot: atual.prot + p });
+  }
+  if (porDia.size) {
+    const dias = [...porDia.values()];
+    const kcal = dias.reduce((t, d) => t + d.kcal, 0) / dias.length, prot = dias.reduce((t, d) => t + d.prot, 0) / dias.length;
+    const metaK = numeros?.kcal?.meta, metaP = meta?.value ? Math.round(1.6 * meta.value) : null;
+    out.push(`🍽️ Comida registrada em ${porDia.size} de 7 dias · média ~${Math.round(kcal).toLocaleString("pt-BR")} kcal${metaK ? ` (meta ${metaK.toLocaleString("pt-BR")})` : ""} e ${Math.round(prot)} g de proteína${metaP ? ` (meta ${metaP})` : ""}`);
+  }
+  const humores = diario.map((d) => d.mood).filter(Boolean);
+  if (humores.length) {
+    const cara: Record<string, string> = { otimo: "😄", bom: "🙂", neutro: "😐", ruim: "😕", pessimo: "😞" };
+    const cont = new Map<string, number>();
+    for (const h of humores) cont.set(h, (cont.get(h) ?? 0) + 1);
+    out.push(`📓 Diário em ${new Set(diario.map((d) => d.date.toISOString().slice(0, 10))).size} dia(s) · ${[...cont].map(([h, n]) => `${cara[h] ?? h} ${n}`).join(" · ")}`);
+  }
+  // Uma frase pelo que deu certo (o que ele fez, não o que faltou).
+  out.push(
+    academia >= 3 ? `💚 ${academia} dias de treino na semana: constância é o que mais conta.`
+      : porDia.size >= 5 ? `💚 Registrou a comida em ${porDia.size} dias: isso já é metade do caminho.`
+      : academia >= 1 || porDia.size >= 1 ? "💚 Semana com passos dados. A próxima é para repetir o que funcionou."
+      : "💚 Semana nova, recomeço leve: um registro por dia (comida ou treino) já ajuda.",
+  );
+  return out;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { ROTINAS_PRONTAS } from "@/lib/rotinas-prontas";
 import { isAuthenticatedOuPersonal } from "@/lib/auth";
 import { withErrorHandling } from "@/lib/api-handler";
 import { limpaItens, registrarSerie, resumoSessao, treinoAba } from "@/lib/treino-guiado";
@@ -40,6 +41,13 @@ export const POST = withErrorHandling(async (request: Request) => {
       const data = { nome, dia, itens: itens as unknown as object };
       const r = b.id ? await prisma.rotina.update({ where: { id: String(b.id) }, data }) : await prisma.rotina.create({ data });
       return NextResponse.json({ id: r.id });
+    }
+    case "rotinasProntas": {
+      // Só cria as que ainda não existem com o mesmo nome (dois toques não duplicam).
+      const ja = new Set((await prisma.rotina.findMany({ where: { ativa: true }, select: { nome: true } })).map((r) => r.nome));
+      let n = 0;
+      for (const r of ROTINAS_PRONTAS) if (!ja.has(r.nome)) { await prisma.rotina.create({ data: { nome: r.nome, dia: r.dia, itens: r.itens as unknown as object } }); n++; }
+      return NextResponse.json({ criadas: n });
     }
     case "apagarRotina":
       await prisma.rotina.update({ where: { id: String(b.id) }, data: { ativa: false } });

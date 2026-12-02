@@ -131,6 +131,13 @@ export async function applyCardapioCommand(text: string, opts: ProviderOptions):
     const c = await gerarCardapio(opts, extra).catch(() => null);
     return c ? resumoCardapio(c) : "🥗 Não consegui montar o cardápio agora. Tente de novo em alguns minutos.";
   }
+  // "lista de compras" (02/12): a do cardápio da semana, para levar ao mercado.
+  if (/^\s*(?:minha\s+|a\s+)?lista\s+(?:de\s+)?compras?(?:\s+da\s+semana)?\s*\??$/i.test(t)) {
+    const c = await cardapioSalvo();
+    if (!c?.compras.length) return "🛒 Ainda não tem cardápio da semana. Mande *monta meu cardápio da semana* que a lista vem junto.";
+    const total = c.compras.reduce((s, x) => s + x.preco, 0);
+    return `🛒 *Lista da semana* (~${brl(total)} de ${brl(c.vrSemana)} do VR)\n${c.compras.map((x) => `☐ ${x.item} — ${x.quantidade} (~${brl(x.preco)})`).join("\n")}`;
+  }
   if (/^\s*(?:meu\s+)?card[aá]pio\s*\??$/i.test(t)) {
     const c = await cardapioSalvo();
     return c ? resumoCardapio(c) : "🥗 Ainda não tem cardápio. Mande *monta meu cardápio da semana* que eu faço com o seu VR.";

@@ -190,7 +190,7 @@ export async function applyFizOTreino(text: string): Promise<string | null> {
   const pedido = leFizOTreino(text);
   if (pedido == null) return null;
   const rotinas = await prisma.rotina.findMany({ where: { ativa: true }, orderBy: { createdAt: "asc" } });
-  if (!rotinas.length) return "🏋️ Ainda não tem rotina montada. Monte em *Treino › Rotinas* no painel (o Bruno também pode), ou mande as séries: *supino 3x10 40kg*.";
+  if (!rotinas.length) return "🏋️ Ainda não tem rotina montada. No painel, em *Treino › Rotinas*, toque em *Usar estas 3 rotinas* (prontas para iniciante; o Bruno pode ajustar). Ou mande as séries: *supino 3x10 40kg*.";
   const hoje = todayBRT();
   const alvo = pedido
     ? rotinas.find((r) => sem(pedido).split(/\s+e\s+|\s+/).filter((p) => p.length > 2).every((p) => sem(r.nome).includes(p))) ?? null
