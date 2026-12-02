@@ -913,6 +913,8 @@ test("Receitas: reconhece receita colada e soma micros pela TACO (01/12)", async
   const { somaNutrientes } = await import("../src/lib/nutricao");
   assert.equal(pareceReceita("Cuscuz\nIngredientes:\n* 80 g de flocão\n* 2 ovos\nModo de Preparo:\n* misture e asse na airfryer por 10 minutos"), true);
   assert.equal(pareceReceita("comi 2 coxinhas"), false);
+  assert.equal(pareceReceita("Receita do mingal. 40 de aveia, 80 gramas de maçã média. E adoçante e canela a gosto"), true);
+  assert.equal(pareceReceita("receita do cuscuz"), false); // sem quantidade: é pedido, não receita
   // 200 g de feijão carioca cozido (id 561): 152 kcal, 9,6 g proteína, 54 mg de cálcio, 510 mg de potássio.
   const n = somaNutrientes([{ alimento: { id: 561, kcal: 76, proteina: 4.8, carbo: 13.6, gordura: 0.5, fibra: 8.5 }, gramas: 200 }]);
   assert.equal(n.kcal, 152);

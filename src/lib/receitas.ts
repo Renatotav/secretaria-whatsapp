@@ -37,6 +37,8 @@ export async function listarReceitas(): Promise<ReceitaComNutri[]> {
 
 /** Texto colado parece receita? (tem ingredientes e modo de preparo) */
 export function pareceReceita(texto: string): boolean {
+  // Também do jeito dele, curto (02/12): "Receita do mingau. 40 de aveia, 80 g de maçã, adoçante e canela".
+  if (/^\s*(?:minha\s+)?receita\s+(?:d[oa]s?|de)\s+\S+[\s\S]*\d/i.test(texto)) return true;
   return texto.length > 80 && /ingredientes/i.test(texto) && /(modo de preparo|preparo|como fazer)/i.test(texto);
 }
 
@@ -49,6 +51,7 @@ export async function salvarReceita(texto: string, opts: ProviderOptions): Promi
       content:
         `Receita colada por ele:\n"""\n${texto.slice(0, 4000)}\n"""\n\n` +
         "Transforme em JSON. Para cada ingrediente, escolha o alimento MAIS PARECIDO da tabela TACO abaixo no estado em que entra na receita (cru se vai ser cozido na receita). Equivalências (a TACO não tem estes): flocão/cuscuz de milho = 'Farinha, de milho, amarela'; queijo coalho = 'Queijo, minas, meia cura'; granola = 'Aveia, flocos, crua'; pão de forma = 'Pão, trigo, forma, integral'; peito de frango = 'Frango, peito, sem pele, cru' e a quantidade em gramas (ovo inteiro ≈ 50 g; fatia de queijo coalho ≈ 22 g; colher de sopa de óleo ≈ 8 g). Água e sal: alimentoId null e gramas 0. " +
+        'Nome com a grafia certa mesmo que ele escreva errado (ex.: "mingal" → "Mingau"). Se não vier modo de preparo, escreva 2 ou 3 passos simples e óbvios para os ingredientes. ' +
         'Responda SÓ JSON: {"nome":"nome curto","porcoes":1,"minutos":20,"ingredientes":[{"texto":"80 g de flocão de milho","alimentoId":33,"gramas":80}],"preparo":["passo curto 1","passo 2"]}\n\nTACO (id|nome):\n' +
         taco.map((a) => `${a.id}|${a.nome}`).join("\n"),
     }],
