@@ -929,3 +929,8 @@ test("Comida: o dia inteiro por refeição numa mensagem (01/12)", async () => {
   assert.equal(r[4].texto, "receita do cuscuz");
   assert.deepEqual(refeicoesDoTexto("almoço: arroz"), []);
 });
+
+test("QR da NFC-e: imagem sem QR não vira nota (02/12)", async () => {
+  const { chaveDoQr } = await import("../src/lib/qr-nota");
+  assert.equal(await chaveDoQr("bmFvIGUgaW1hZ2Vt"), null); // "nao e imagem": a sharp não abre, segue o caminho normal
+});

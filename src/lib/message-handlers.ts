@@ -14,6 +14,7 @@ import { applyAcessoPersonalCommand } from "./acesso-personal";
 import { applyReceitaCommand } from "./receitas";
 import { applyCardapioCommand } from "./cardapio-vr";
 import { dicaDaCompra } from "./dica-compra";
+import { chaveDoQr } from "./qr-nota";
 import { applyComidaCommand, comidaPorFoto, ehComida, treinoPorPrint } from "./comida";
 import { isBesteiraItem, normalizaCategoria, normalizeItemCategory, spreadDiscount, taxonomyPrompt } from "./finance-taxonomy";
 import type { AgentConfig } from "@prisma/client";
@@ -1710,6 +1711,9 @@ async function handleSmartImageInner(base64: string, mimetype: string, caption: 
       if (config?.ownerPhone) await notifyOwner(config, (await treinoPorPrint(base64, mimetype, getProviderOpts(config))) ?? "⌚ Não achei um resumo de treino nesse print. Mande o print da tela de resumo do treino no app Zepp.");
       return;
     }
+    // QR code de NFC-e na foto (comprovante do VR/cartão com o rodapé da nota): é nota, itens da SEFAZ.
+    const chaveQr = await chaveDoQr(base64);
+    if (chaveQr) return handleInvoiceImage(base64, mimetype, caption, chaveQr);
     // Foto do prato com "comi isso" / "almocei": calorias, não comprovante.
     if (caption && (ehComida(caption) != null || /^\s*(comi|almocei|jantei|lanchei)\b/i.test(caption))) {
       const config = await prisma.agentConfig.findFirst();
@@ -1760,7 +1764,8 @@ async function readSmartImage(base64: string, mimetype: string, caption: string)
     reading.summary = `${reading.summary} (O print não mostra como pagou: ${meio ? `usei ${meio}, como na última compra nessa loja` : habito ? `usei ${habito}, o que você mais usa` : "usei Pix"}. Se foi outro, mande o meio antes do *sim*, ex.: *pix*.)`.trim();
   }
 
-  if (reading.kind === "nota_fiscal") return handleInvoiceImage(base64, mimetype, caption);
+  // Comprovante do cartão/VR com o rodapé da NFC-e (chave + QR): é nota; os itens vêm da SEFAZ (02/12: o cupom do VR virou só o total).
+  if (reading.kind === "nota_fiscal" || (reading.kind === "compra" && /cupom fiscal|nfc-?e|chave de acesso|sefaz/i.test(`${reading.summary ?? ""} ${caption}`))) return handleInvoiceImage(base64, mimetype, caption);
   if (reading.kind === "fatura") return handleStatementImage(base64, mimetype);
 
   // Comprovante de Pix com o valor de uma fatura em aberto (ex: o Pix para o
@@ -2105,10 +2110,10 @@ async function priceChanges(entryId: string, items: { name: string; amount: numb
   return `\n\n🛒 *Detetive do mercado:*\n${changes.slice(0, 6).map((c) => c.text).join("\n")}`;
 }
 
-export async function handleInvoiceImage(base64: string, mimetype: string, caption: string): Promise<void> {
-  return withReason(`foto da nota fiscal`, () => handleInvoiceImageInner(base64, mimetype, caption));
+export async function handleInvoiceImage(base64: string, mimetype: string, caption: string, chaveQr?: string | null): Promise<void> {
+  return withReason(`foto da nota fiscal`, () => handleInvoiceImageInner(base64, mimetype, caption, chaveQr ?? null));
 }
-async function handleInvoiceImageInner(base64: string, mimetype: string, caption: string): Promise<void> {
+async function handleInvoiceImageInner(base64: string, mimetype: string, caption: string, chaveQr: string | null = null): Promise<void> {
   const config = await prisma.agentConfig.findFirst();
   if (!config || !config.ownerPhone) return;
 
@@ -2121,6 +2126,9 @@ async function handleInvoiceImageInner(base64: string, mimetype: string, caption
   // oficiais da SEFAZ no lugar da leitura da IA (que fica só para a categoria
   // de cada item e a forma de pagamento — o VR aparece como "débito" lá).
   let daSefaz = false;
+  // A chave lida do QR é exata; a da IA pode vir com dígito trocado.
+  chaveQr ??= await chaveDoQr(base64);
+  if (invoice && chaveQr) invoice.accessKey = chaveQr;
   if (invoice?.accessKey) {
     const chave = repairNfeKey(invoice.accessKey, { cnpj: invoice.issuerCnpj, serie: invoice.nfceSeries, numero: invoice.nfceNumber });
     if (chave && chave !== invoice.accessKey.replace(/\D/g, "")) console.log("[nfce] chave lida com dígito errado: consertada pelo CNPJ/série/número da nota");
