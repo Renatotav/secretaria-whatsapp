@@ -71,8 +71,6 @@ function Painel({ d, recarregar }: { d: Dados; recarregar: () => void }) {
   const papel = usePapel(); // o relógio (Strava) é só do dono
   const ult = d.pesos.at(-1);
   const primeiro = d.pesos[0];
-  const falta = ult && d.meta != null ? ult.value - d.meta : null;
-  const comidaSemana = d.semanas.at(-1);
   const anteriores = d.semanas.slice(0, -1).filter((s) => s.besteira + s.delivery > 0);
   // Calorias compradas por dia: média das últimas 4 semanas que tiveram nota (o que entrou em casa, não o que comeu).
   const comNota = d.semanas.slice(-4).filter((s) => s.kcal > 0);

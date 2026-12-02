@@ -35,6 +35,11 @@ Arquivos-chave:
 | `src/lib/prompts.ts` | Prompts da IA no banco (tabela `Prompt`, com versão): `promptAtivo(nome, padrão)` + marcadores `{{nome}}`; sem versão ativa vale o padrão do código. Hoje: `classificador`, `fatura`, `nota`, `print`, `conversa`; voltar = "ativa o prompt <nome> <versão>" no WhatsApp. Antes de ativar versão nova: prova com casos inventados (o texto de cada versão fica fora do repo) |
 | `src/lib/busca-manuais.ts`, `manuais-plantao.ts` | Skill "📘 Manual do plantão" (aba Trabalho): busca BM25 nos trechos dos manuais (tabela `ManualTrecho`, carregada de um pacote privado; **nunca** pôr trechos ou notas dos manuais no repo) e a IA só redige a resposta |
 | `src/lib/dates.ts` | `parseLocalDate`, `todayBRT`, `creditCardBillDate` |
+| `src/lib/corpo.ts`, `comida.ts`, `nutricao.ts`, `receitas.ts`, `cardapio-vr.ts` | Corpo e nutrição: peso, metas, comida (texto, áudio, foto, dia inteiro por refeição), macros e micros pela TACO (`src/data/taco-micros.json`), Minhas receitas ("comi cuscuz"), cardápio da semana no VR |
+| `src/lib/treino.ts`, `treino-guiado.ts`, `exercicios.ts`, `rotinas-prontas.ts` | Treino guiado, rotinas (3 prontas para iniciante), "fiz o treino", "supino foi 45 kg" |
+| `src/lib/push.ts`, `public/sw.js`, `lembrete-refeicao.ts`, `diario-checkin.ts` | Avisos no celular (Web Push: o WhatsApp não toca na conversa consigo mesmo), lembrete de refeição, perguntas do diário 7:50/21:50 |
+| `src/lib/qr-nota.ts`, `nfce.ts`, `dica-compra.ts` | QR da NFC-e lido da foto → itens da SEFAZ; "💚 Olhando sua compra" depois de cada nota |
+| `src/lib/acesso-personal.ts`, `use-papel.ts` | Login do personal (irmão): só Treino e Corpo; "senha do personal" no WhatsApp |
 | `src/lib/session-token.ts`, `src/lib/auth.ts`, `src/proxy.ts` | Login do painel (token assinado com HMAC) |
 | `src/lib/auto-pay.ts` | Baixa automática só de compras no cartão com fatura vencida |
 | `src/app/api/finance/route.ts` | CRUD do financeiro do painel |
