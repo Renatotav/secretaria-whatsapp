@@ -68,6 +68,9 @@ Use sempre os tokens; cor nova só se virar token.
 - Espaçamento interno com `.page-pad` ou estilo inline: o reset `* { padding: 0 }`
   do globals.css vence classes utilitárias do Tailwind (`p-4` não funciona).
 
+- Tela vazia nunca é só "Nenhum item": caixa tracejada com um ícone, o que vai aparecer ali e **como fazer o
+  primeiro** (a frase exata para mandar no WhatsApp, ou um botão que já resolve, ex.: "Usar 3 rotinas prontas").
+
 ## Letra
 
 - IBM Plex Sans (carregada em `src/app/layout.tsx`), números tabulares. Título da tela: 22 px negrito, igual em todas (regra no `globals.css`).

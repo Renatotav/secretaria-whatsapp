@@ -101,18 +101,19 @@ export default function AgendaPage() {
       >
         <div style={{ padding: 16, borderBottom: "1px solid var(--border)" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-            <h1 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>📅 Hoje</h1>
+            <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>📅 Hoje</h1>
           </div>
           <HojeStrip />
           <LinhaDoDia />
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <select value={filterDone} onChange={(e) => setFilterDone(e.target.value)}>
+            <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--text-muted)", marginTop: 4 }}>Lembretes e agenda</span>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <select value={filterDone} onChange={(e) => setFilterDone(e.target.value)} style={{ flex: "1 1 110px" }}>
               <option value="false">Pendentes</option>
               <option value="true">Concluídos</option>
               <option value="">Todos</option>
             </select>
-            <div style={{ display: "flex", gap: 8 }}>
-              <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} style={{ flex: 1 }}>
+              <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} style={{ flex: "1 1 110px" }}>
                 <option value="">Categoria</option>
                 <option value="mention">Menção</option>
                 <option value="task">Tarefa</option>
@@ -121,7 +122,7 @@ export default function AgendaPage() {
                 <option value="personal">Pessoal</option>
                 <option value="reminder">Lembrete</option>
               </select>
-              <select value={filterSource} onChange={(e) => setFilterSource(e.target.value)} style={{ flex: 1 }}>
+              <select value={filterSource} onChange={(e) => setFilterSource(e.target.value)} style={{ flex: "1 1 110px" }}>
                 <option value="">Origem</option>
                 <option value="group">Grupo</option>
                 <option value="self">Pessoal</option>
@@ -140,8 +141,10 @@ export default function AgendaPage() {
             <div style={{ padding: 24, color: "var(--text-muted)", textAlign: "center" }}>Carregando...</div>
           )}
           {!loading && items.length === 0 && (
-            <div style={{ padding: 24, color: "var(--text-muted)", textAlign: "center" }}>
-              Nenhum item encontrado
+            <div style={{ margin: 16, padding: "18px 16px", border: "1px dashed var(--border)", borderRadius: 14, color: "var(--text-muted)", display: "grid", gap: 6, textAlign: "center", fontSize: 14 }}>
+              <span aria-hidden style={{ fontSize: 24 }}>🗓️</span>
+              <span>{filterDone === "false" ? "Nada pendente por aqui." : "Nenhum item com esses filtros."}</span>
+              <span style={{ fontSize: 13 }}>Para criar, mande no WhatsApp: <em>me lembra amanhã às 9h de pagar o aluguel</em>.</span>
             </div>
           )}
           {items.map((item) => (

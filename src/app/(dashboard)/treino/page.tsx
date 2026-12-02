@@ -160,7 +160,13 @@ function Hoje({ d, rotinaSel, setRotinaSel, recarregar, irRotinas }: { d: Dados;
             {d.rotinas.map((r) => <option key={r.id} value={r.id}>{r.dia != null ? `${DIAS[r.dia]} · ` : ""}{r.nome}</option>)}
           </select>
         ) : (
-          <div style={{ fontSize: 14 }}>Ainda sem rotina. <button type="button" style={{ ...btn2, padding: "6px 10px" }} onClick={irRotinas}>Montar minhas rotinas</button> ou adicione exercícios abaixo.</div>
+          <div style={{ display: "grid", gap: 8 }}>
+            <span style={{ fontSize: 14 }}>Ainda sem rotina. Comece com as 3 prontas para iniciante (segunda, quarta e sexta, com máquinas) e depois é só mandar <em>fiz o treino</em> no WhatsApp.</span>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" style={{ ...btn, padding: "10px 14px" }} onClick={async () => { await post({ acao: "rotinasProntas" }).catch(() => null); recarregar(); }}>Usar 3 rotinas prontas</button>
+              <button type="button" style={{ ...btn2, padding: "10px 14px" }} onClick={irRotinas}>Montar a minha</button>
+            </div>
+          </div>
         )}
       </div>
 

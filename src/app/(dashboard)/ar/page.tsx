@@ -55,8 +55,9 @@ export default function ArPage() {
         {erro && <div style={{ color: "var(--danger)" }}>Não consegui carregar. Atualize a página.</div>}
         {!d && !erro && <div style={{ color: "var(--text-muted)" }}>Carregando...</div>}
         {d?.empty && (
-          <div style={{ color: "var(--text-muted)" }}>
-            Ainda sem leitura. Gere uma chave em account.smartthings.com/tokens e mande no WhatsApp: <em>chave smartthings</em> + a chave.
+          <div style={{ display: "grid", gap: 10, color: "var(--text-muted)", border: "1px dashed var(--border)", borderRadius: 14, padding: "16px" }}>
+            <span>Ainda sem leitura do ar. Ligue a sua conta Samsung uma vez (a chave se renova sozinha):</span>
+            <ChavePermanente />
           </div>
         )}
         {d && !d.empty && <Painel d={d} />}
