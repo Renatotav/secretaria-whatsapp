@@ -4,6 +4,7 @@
 // "monta meu cardápio" / "o que cozinho hoje?" → com o que ele comprou nas notas recentes.
 
 import { prisma } from "./prisma";
+import { comiReceita, listarReceitas } from "./receitas";
 import { todayBRT } from "./dates";
 import { generateResponse, generateVisionResponse, type ProviderOptions } from "./openai";
 import { normalizeItemCategory } from "./finance-taxonomy";
@@ -86,20 +87,69 @@ export async function applyComidaCommand(text: string, opts: ProviderOptions): P
   if (/^\s*(?:monta|faz|sugere)\s+(?:um\s+|meu\s+|o\s+)?card[aá]pio\b|^\s*o\s+que\s+(?:eu\s+)?(?:cozinho|fa[cç]o\s+(?:pra|para)\s+comer|como)\s+hoje\s*\??\s*$|^\s*receita\s+(?:com|de)\s+/i.test(t)) return cardapio(t, opts);
   const consulta = await consultaAlimento(t);
   if (consulta) return consulta;
+  const diaInteiro = await registrarDiaInteiro(t, opts);
+  if (diaInteiro) return diaInteiro;
   const comeu = ehComida(t);
   if (!comeu) return null;
+  const est = await estimar(comeu, opts);
+  if (!est) return "🍽️ Não entendi o que você comeu. Ex.: *comi 2 coxinhas e uma coca*.";
+  await registrar(comeu, est.kcal, est.prot);
+  return `🍽️ Anotado: ~*${k(est.kcal)} kcal* · ${k(est.prot)} g de proteína\n${est.linhas.join("\n")}\n${await linhaDoDia()}\n_Estimativa pela porção comum; se foi bem mais ou menos, diga (ex.: comi 3 coxinhas grandes)._`;
+}
+
+/** Texto do que comeu → itens da TACO pela porção comum (a IA estima as gramas). */
+async function estimar(comeu: string, opts: ProviderOptions): Promise<{ kcal: number; prot: number; linhas: string[] } | null> {
   const { content } = await generateResponse(
-    [{ role: "user", content: `TABELA (id nome, por 100 g):\n${await tabela()}\n\nO que ele comeu: "${comeu}"\nSepare cada alimento, estime as gramas de uma porção brasileira comum (coxinha média 80 g, prato de arroz 150 g, concha de feijão 140 g, pão francês 50 g, lata 350, long neck 330) e escolha o id da TABELA mais parecido no estado em que foi comido (cozido, frito…); null se não houver.\nResponda só JSON: [{"alimento":"coxinha de frango","id":123,"gramas":160}]` }],
+    [{ role: "user", content: `TABELA (id nome, por 100 g):\n${await tabela()}\n\nO que ele comeu: "${comeu}"\nSepare cada alimento, estime as gramas de uma porção brasileira comum (coxinha média 80 g, prato de arroz 150 g, concha de feijão 140 g, pão francês 50 g, lata 350, long neck 330) e escolha o id da TABELA mais parecido no estado em que foi comido (cozido, frito…). Comida comum NUNCA fica null: use o mais parecido. Equivalências (a tabela não tem estes nomes): queijo coalho = 'Queijo, minas, meia cura'; frango frito = 'Frango, peito, sem pele, grelhado' mais uma linha 'óleo' de 10 g ('Óleo, de soja'); pão de forma = 'Pão, trigo, forma, integral' (fatia 25 g); flocão/cuscuz = 'Cuscuz, de milho, cozido com sal'; banana média 80 g. null só para água, sal e temperos.\nResponda só JSON: [{"alimento":"coxinha de frango","id":123,"gramas":160}]` }],
     "Você estima porções e casa alimentos com uma tabela nutricional. Responda só JSON.",
     0,
     700,
     opts,
   );
   const itens = (JSON.parse(content.match(/\[[\s\S]*\]/)?.[0] ?? "[]") as Item[]).filter((i) => i.alimento && i.gramas > 0 && i.gramas < 5000);
-  if (!itens.length) return "🍽️ Não entendi o que você comeu. Ex.: *comi 2 coxinhas e uma coca*.";
-  const s = await somar(itens);
-  await registrar(comeu, s.kcal, s.prot);
-  return `🍽️ Anotado: ~*${k(s.kcal)} kcal* · ${k(s.prot)} g de proteína\n${s.linhas.join("\n")}\n${await linhaDoDia()}\n_Estimativa pela porção comum; se foi bem mais ou menos, diga (ex.: comi 3 coxinhas grandes)._`;
+  if (!itens.length) return null;
+  return somar(itens);
+}
+
+// O dia inteiro numa mensagem (01/12: "Café da manhã: … Almoço: … Lanche: … Noite: receita do cuscuz" foi parar no diário).
+const REFEICAO_RE = /(?:^|\n|\.\s+)\s*(caf[eé]\s+da\s+manh[aã]|almo[cç]o|lanche(?:\s+da\s+(?:manh[aã]|tarde|noite))?(?:\s+[àa]s?\s+\d{1,2}\s*(?:h|horas?|horaz)?)?|jantar|janta|noite|ceia)\s*:\s*/gi;
+
+/** "Café da manhã: …\nAlmoço: …" → [{ refeicao, texto }]; menos de 2 refeições = não é o dia inteiro. */
+export function refeicoesDoTexto(t: string): { refeicao: string; texto: string }[] {
+  const marcas = [...t.matchAll(REFEICAO_RE)];
+  if (marcas.length < 2) return [];
+  return marcas.map((m, i) => ({
+    refeicao: m[1].replace(/\s+/g, " ").trim(),
+    texto: t.slice(m.index! + m[0].length, i + 1 < marcas.length ? marcas[i + 1].index : undefined).trim().replace(/[.\s]+$/, ""),
+  })).filter((r) => r.texto.length >= 2);
+}
+
+async function registrarDiaInteiro(t: string, opts: ProviderOptions): Promise<string | null> {
+  const refeicoes = refeicoesDoTexto(t);
+  if (!refeicoes.length) return null;
+  const receitas = await listarReceitas();
+  const hoje = todayBRT();
+  const jaHoje = await prisma.corpoLog.findMany({ where: { kind: "comida", at: { gte: new Date(hoje.getTime() - DIA / 2), lt: new Date(hoje.getTime() + DIA / 2) } }, select: { note: true } });
+  const sem = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const linhas: string[] = [];
+  let kcal = 0, prot = 0;
+  for (const r of refeicoes) {
+    // Receita salva citada ("receita do cuscuz", "cuscuz"): números da receita; se já anotou hoje, não soma de novo.
+    const rec = receitas.find((x) => sem(x.nome).split(/[\s/()]+/).filter((p) => p.length > 3).some((p) => sem(r.texto).includes(p)));
+    if (rec) {
+      if (jaHoje.some((j) => j.note.includes(`"receita":"${rec.id}"`))) { linhas.push(`• ${r.refeicao}: ${rec.nome} (já estava anotado)`); continue; }
+      await comiReceita(rec);
+      kcal += rec.porcao.kcal; prot += rec.porcao.proteina;
+      linhas.push(`• ${r.refeicao}: ${rec.nome} · ~${k(rec.porcao.kcal)} kcal · ${k(rec.porcao.proteina)} g prot`);
+      continue;
+    }
+    const est = await estimar(r.texto, opts).catch(() => null);
+    if (!est) { linhas.push(`• ${r.refeicao}: não entendi (${r.texto.slice(0, 40)})`); continue; }
+    await registrar(`${r.refeicao.toLowerCase()}: ${r.texto}`, est.kcal, est.prot);
+    kcal += est.kcal; prot += est.prot;
+    linhas.push(`• ${r.refeicao}: ~${k(est.kcal)} kcal · ${k(est.prot)} g prot`);
+  }
+  return `🍽️ Anotei o seu dia por refeição: ~*${k(kcal)} kcal* · ${k(prot)} g de proteína\n${linhas.join("\n")}\n${await linhaDoDia()}\n_Estimativa pela porção comum; receitas salvas usam os números delas._`;
 }
 
 /** Foto do prato com legenda "comi isso": faixa de calorias (foto erra muito). */

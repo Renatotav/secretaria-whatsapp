@@ -920,3 +920,12 @@ test("Receitas: reconhece receita colada e soma micros pela TACO (01/12)", async
   assert.equal(n.calcio, 54);
   assert.equal(n.potassio, 510);
 });
+
+test("Comida: o dia inteiro por refeição numa mensagem (01/12)", async () => {
+  const { refeicoesDoTexto } = await import("../src/lib/comida");
+  const r = refeicoesDoTexto("Café da manha: 2 fatias de pão de forma, 2 ovos.\nAlmoço: 150 arroz e 160 frango frito.\nLanche da tarde: 2 bananas\nLanche às 17 horaz: 2 fatias de pão.\nNoite: receita do cuscuz");
+  assert.deepEqual(r.map((x) => x.refeicao.toLowerCase()), ["café da manha", "almoço", "lanche da tarde", "lanche às 17 horaz", "noite"]);
+  assert.equal(r[1].texto, "150 arroz e 160 frango frito");
+  assert.equal(r[4].texto, "receita do cuscuz");
+  assert.deepEqual(refeicoesDoTexto("almoço: arroz"), []);
+});
