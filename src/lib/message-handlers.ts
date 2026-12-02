@@ -12,6 +12,7 @@ import { applyStravaCommand } from "./strava";
 import { applyCheckinSkip, respostaDoCheckin } from "./diario-checkin";
 import { applyAcessoPersonalCommand } from "./acesso-personal";
 import { applyReceitaCommand } from "./receitas";
+import { applyCardapioCommand } from "./cardapio-vr";
 import { applyComidaCommand, comidaPorFoto, ehComida, treinoPorPrint } from "./comida";
 import { isBesteiraItem, normalizaCategoria, normalizeItemCategory, spreadDiscount, taxonomyPrompt } from "./finance-taxonomy";
 import type { AgentConfig } from "@prisma/client";
@@ -753,7 +754,7 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
     await notifyOwner(config, ytReply);
     return;
   }
-  const workReply = (await attachPendingWorkChat(joinedText)) ?? (await applyCheckinSkip(joinedText)) ?? (await applyAcessoPersonalCommand(joinedText)) ?? (await applyWorkCommand(joinedText)) ?? (await applyAlertRuleCommand(joinedText)) ?? (await applyMcpCommand(joinedText)) ?? (await applyScooterCommand(joinedText)) ?? (await applyCorpoCommand(joinedText)) ?? (await applyStravaCommand(joinedText)) ?? (await applyReceitaCommand(joinedText, getProviderOpts(config))) ?? (await applyComidaCommand(joinedText, getProviderOpts(config))) ?? (await applyAlexaCommand(joinedText)) ?? (await applyCreditCommand(joinedText)) ?? (await applySpentDayCommand(joinedText)) ?? (await applyAttentionCommand(joinedText)) ?? (await applyExplainLimitCommand(joinedText)) ?? (await applyQuickReportCommand(joinedText, getProviderOpts(config))) ?? (await applyHistoryCommand(joinedText)) ?? (await (await import("./health")).applyHealthCommand(joinedText, config)) ?? (await applyAiLabCommand(joinedText, (t) => notifyOwner(config, t))) ?? (await applyExtrasCommand(joinedText)) ?? (await applyUsageCommand(joinedText)) ?? (await applyOutlookCommand(joinedText)) ?? (await applyAirconCommand(joinedText)) ?? (await applySaidasCommand(joinedText));
+  const workReply = (await attachPendingWorkChat(joinedText)) ?? (await applyCheckinSkip(joinedText)) ?? (await applyAcessoPersonalCommand(joinedText)) ?? (await applyWorkCommand(joinedText)) ?? (await applyAlertRuleCommand(joinedText)) ?? (await applyMcpCommand(joinedText)) ?? (await applyScooterCommand(joinedText)) ?? (await applyCorpoCommand(joinedText)) ?? (await applyStravaCommand(joinedText)) ?? (await applyCardapioCommand(joinedText, getProviderOpts(config))) ?? (await applyReceitaCommand(joinedText, getProviderOpts(config))) ?? (await applyComidaCommand(joinedText, getProviderOpts(config))) ?? (await applyAlexaCommand(joinedText)) ?? (await applyCreditCommand(joinedText)) ?? (await applySpentDayCommand(joinedText)) ?? (await applyAttentionCommand(joinedText)) ?? (await applyExplainLimitCommand(joinedText)) ?? (await applyQuickReportCommand(joinedText, getProviderOpts(config))) ?? (await applyHistoryCommand(joinedText)) ?? (await (await import("./health")).applyHealthCommand(joinedText, config)) ?? (await applyAiLabCommand(joinedText, (t) => notifyOwner(config, t))) ?? (await applyExtrasCommand(joinedText)) ?? (await applyUsageCommand(joinedText)) ?? (await applyOutlookCommand(joinedText)) ?? (await applyAirconCommand(joinedText)) ?? (await applySaidasCommand(joinedText));
   if (workReply) {
     await notifyOwner(config, workReply);
     return;

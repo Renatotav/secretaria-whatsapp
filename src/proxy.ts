@@ -8,7 +8,7 @@ import { SESSION_COOKIE, personalGen, verifySessionToken } from "@/lib/session-t
 // /manifest.webmanifest, /icons/ e /sw.js: o celular lê antes do login (instalar como app, receber avisos).
 const PUBLIC_PATHS = ["/login", "/api/auth", "/api/webhook", "/api/work/ingest", "/api/work/ext/", "/api/scooter/charge", "/api/aircon/oauth", "/api/strava/oauth", "/api/scooter/status", "/api/scooter/command", "/api/presence", "/api/alexa/skill", "/api/mcp", "/manifest.webmanifest", "/icons/", "/sw.js"];
 
-const PERSONAL_PATHS = ["/treino", "/corpo", "/api/treino", "/api/corpo", "/api/painel/ask", "/api/receitas"];
+const PERSONAL_PATHS = ["/treino", "/corpo", "/api/treino", "/api/corpo", "/api/painel/ask", "/api/receitas", "/api/cardapio"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

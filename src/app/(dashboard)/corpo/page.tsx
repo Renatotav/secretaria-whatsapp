@@ -6,6 +6,7 @@ import { useConta } from "@/lib/use-conta";
 import { usePapel } from "@/lib/use-papel";
 import { tendenciaPeso } from "@/lib/tendencia-peso";
 import { MinhasReceitas } from "./MinhasReceitas";
+import { CardapioVR } from "./CardapioVR";
 import { brl } from "@/lib/format";
 import { PerguntaIA } from "../pergunta-ia";
 
@@ -205,6 +206,7 @@ function Painel({ d, recarregar }: { d: Dados; recarregar: () => void }) {
       <GraficoPeso pesos={d.pesos} meta={d.meta} previsao={d.numeros.previsao} />
       <Comidas c={d.comidas} meta={d.numeros.kcal?.meta ?? null} />
       <MinhasReceitas aoComer={recarregar} />
+      <CardapioVR />
       <PerguntaIA aba="corpo" titulo="💬 Pergunte à treinadora" exemplos={["O que eu janto hoje para fechar a meta?", "Monta meu treino de perna com o que eu já faço", "Estou no ritmo certo para a meta?"]} />
       {/* Treino tem aba própria (24/11: "ficou confuso a parte do treino"). Aqui só o atalho. */}
       <a href="/treino" style={{ ...card, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, textDecoration: "none", color: "var(--text)" }}>

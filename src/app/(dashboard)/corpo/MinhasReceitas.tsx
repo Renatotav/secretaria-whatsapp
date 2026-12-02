@@ -83,7 +83,7 @@ export function MinhasReceitas({ aoComer }: { aoComer?: () => void }) {
                 <button type="button" disabled={ocupado} className="btn-ghost" style={{ fontSize: 13, padding: "6px 12px" }} onClick={async () => { if (await post({ acao: "comi", id: r.id, porcoes: 0.5 })) { setMsg(`✅ Anotei meia porção de ${r.nome}.`); aoComer?.(); } }}>½ porção</button>
               </>
             )}
-            <button type="button" disabled={ocupado} className="btn-ghost" style={{ fontSize: 12, padding: "6px 10px", marginLeft: "auto", color: "var(--text-muted)" }} onClick={() => post({ acao: "apagar", id: r.id })}>Apagar</button>
+            {papel === "dono" && <button type="button" disabled={ocupado} className="btn-ghost" style={{ fontSize: 12, padding: "6px 10px", marginLeft: "auto", color: "var(--text-muted)" }} onClick={() => post({ acao: "apagar", id: r.id })}>Apagar</button>}
           </div>
         </div>
       ))}
