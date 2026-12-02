@@ -146,6 +146,7 @@ function Painel({ d, recarregar }: { d: Dados; recarregar: () => void }) {
       </div>}
 
       {papel === "dono" && <RegistrarPeso ultimo={ult?.value ?? null} recarregar={recarregar} />}
+      {papel === "dono" && <RegistrarComida recarregar={recarregar} />}
 
       {/* Hoje e esta semana, lado a lado no computador. */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 12 }}>
@@ -486,6 +487,34 @@ function RegistrarPeso({ ultimo, recarregar }: { ultimo: number | null; recarreg
         {ocupado ? "Salvando…" : "Anotar peso"}
       </button>
       {msg && <span style={{ fontSize: 13, color: msg.startsWith("✅") ? "var(--success)" : "var(--danger)" }}>{msg}</span>}
+    </div>
+  );
+}
+
+/** "O que você comeu?" no painel (02/12): o mesmo do WhatsApp (refeição, dia inteiro ou "comi cuscuz"). */
+function RegistrarComida({ recarregar }: { recarregar: () => void }) {
+  const [t, setT] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const enviar = async () => {
+    setOcupado(true);
+    setMsg(null);
+    const r = await fetch("/api/corpo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ comida: t }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setOcupado(false);
+    setMsg(r?.ok ? String(j.resposta ?? "✅ Anotado.").replace(/\*/g, "").split("\n").slice(0, 6).join(" · ") : "Não consegui anotar. Tente de novo.");
+    if (r?.ok) { setT(""); recarregar(); }
+  };
+  return (
+    <div className="surge" style={{ ...card, display: "grid", gap: 8 }}>
+      <h2 style={{ fontSize: 15, fontWeight: 600 }}>🍽️ O que você comeu?</h2>
+      <textarea value={t} onChange={(e) => setT(e.target.value)} rows={3} aria-label="O que você comeu"
+        placeholder={"Ex.: almoço: 200 g de arroz e 160 g de frango\nou o dia inteiro, ou uma receita: comi cuscuz"} />
+      <button type="button" disabled={ocupado || t.trim().length < 3} onClick={enviar}
+        style={{ justifySelf: "start", height: 42, padding: "0 16px", borderRadius: 10, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 600, cursor: "pointer", font: "inherit" }}>
+        {ocupado ? "Anotando…" : "Anotar"}
+      </button>
+      {msg && <span style={{ fontSize: 13 }}>{msg}</span>}
     </div>
   );
 }
