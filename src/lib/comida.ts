@@ -99,17 +99,30 @@ export async function applyComidaCommand(text: string, opts: ProviderOptions): P
 }
 
 /** Texto do que comeu → itens da TACO pela porção comum (a IA estima as gramas). */
+// Como a IA estima porções e escolhe o alimento da TACO (vale para uma refeição ou para o dia inteiro).
+const REGRAS_PORCAO = `Separe cada alimento, estime as gramas de uma porção brasileira comum (coxinha média 80 g, prato de arroz 150 g, concha de feijão 140 g, pão francês 50 g, lata 350, long neck 330) e escolha o id da TABELA mais parecido no estado em que foi comido (cozido, frito…). Comida comum NUNCA fica null: use o mais parecido. Equivalências (a tabela não tem estes nomes): queijo coalho = 'Queijo, minas, meia cura'; granola = 'Aveia, flocos, crua'; frango frito = 'Frango, peito, sem pele, grelhado' mais uma linha 'óleo' de 10 g ('Óleo, de soja'); pão de forma = 'Pão, trigo, forma, integral' (fatia 25 g); flocão/cuscuz = 'Cuscuz, de milho, cozido com sal'; banana média 80 g. null só para água, sal e temperos.`;
+
 async function estimar(comeu: string, opts: ProviderOptions): Promise<{ kcal: number; prot: number; linhas: string[] } | null> {
+  return (await estimarVarios([comeu], opts))[0];
+}
+
+/** Várias refeições numa chamada só (02/12: o dia inteiro fazia uma chamada com a tabela inteira por refeição). */
+async function estimarVarios(refeicoes: string[], opts: ProviderOptions): Promise<({ kcal: number; prot: number; linhas: string[] } | null)[]> {
+  if (!refeicoes.length) return [];
   const { content } = await generateResponse(
-    [{ role: "user", content: `TABELA (id nome, por 100 g):\n${await tabela()}\n\nO que ele comeu: "${comeu}"\nSepare cada alimento, estime as gramas de uma porção brasileira comum (coxinha média 80 g, prato de arroz 150 g, concha de feijão 140 g, pão francês 50 g, lata 350, long neck 330) e escolha o id da TABELA mais parecido no estado em que foi comido (cozido, frito…). Comida comum NUNCA fica null: use o mais parecido. Equivalências (a tabela não tem estes nomes): queijo coalho = 'Queijo, minas, meia cura'; granola = 'Aveia, flocos, crua'; frango frito = 'Frango, peito, sem pele, grelhado' mais uma linha 'óleo' de 10 g ('Óleo, de soja'); pão de forma = 'Pão, trigo, forma, integral' (fatia 25 g); flocão/cuscuz = 'Cuscuz, de milho, cozido com sal'; banana média 80 g. null só para água, sal e temperos.\nResponda só JSON: [{"alimento":"coxinha de frango","id":123,"gramas":160}]` }],
+    [{ role: "user", content: `TABELA (id nome, por 100 g):\n${await tabela()}\n\nO que ele comeu, por refeição:\n${refeicoes.map((r, i) => `${i + 1}. "${r}"`).join("\n")}\n${REGRAS_PORCAO}\nResponda só JSON, uma lista por refeição na mesma ordem: [[{"alimento":"coxinha de frango","id":123,"gramas":160}]]` }],
     "Você estima porções e casa alimentos com uma tabela nutricional. Responda só JSON.",
     0,
-    700,
+    Math.min(3000, 500 + 400 * refeicoes.length),
     opts,
   );
-  const itens = (JSON.parse(content.match(/\[[\s\S]*\]/)?.[0] ?? "[]") as Item[]).filter((i) => i.alimento && i.gramas > 0 && i.gramas < 5000);
-  if (!itens.length) return null;
-  return somar(itens);
+  const listas = JSON.parse(content.match(/\[[\s\S]*\]/)?.[0] ?? "[]") as unknown[];
+  // Uma refeição só às vezes volta como lista simples de itens.
+  const porRefeicao = (refeicoes.length === 1 && listas.length && !Array.isArray(listas[0]) ? [listas] : listas) as Item[][];
+  return Promise.all(refeicoes.map(async (_, i) => {
+    const itens = (Array.isArray(porRefeicao[i]) ? porRefeicao[i] : []).filter((x) => x && x.alimento && x.gramas > 0 && x.gramas < 5000);
+    return itens.length ? somar(itens) : null;
+  }));
 }
 
 // O dia inteiro numa mensagem (01/12: "Café da manhã: … Almoço: … Lanche: … Noite: receita do cuscuz" foi parar no diário).
@@ -142,9 +155,14 @@ async function registrarDiaInteiro(t: string, opts: ProviderOptions): Promise<st
   const sem = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const linhas: string[] = [];
   let kcal = 0, prot = 0;
+  // Receita salva citada usa os números dela; o resto vai numa chamada só para a IA.
+  const achaReceita = (texto: string) => receitas.find((x) => sem(x.nome).split(/[\s/()]+/).filter((p) => p.length > 3).some((p) => sem(texto).includes(p)));
+  const semReceita = refeicoes.filter((r) => !achaReceita(r.texto));
+  const resultados = await estimarVarios(semReceita.map((r) => r.texto), opts).catch(() => semReceita.map(() => null));
+  const estimativas = new Map(semReceita.map((r, i) => [r, resultados[i]]));
   for (const r of refeicoes) {
     // Receita salva citada ("receita do cuscuz", "cuscuz"): números da receita; se já anotou hoje, não soma de novo.
-    const rec = receitas.find((x) => sem(x.nome).split(/[\s/()]+/).filter((p) => p.length > 3).some((p) => sem(r.texto).includes(p)));
+    const rec = achaReceita(r.texto);
     if (rec) {
       if (jaHoje.some((j) => j.note.includes(`"receita":"${rec.id}"`))) { linhas.push(`• ${r.refeicao}: ${rec.nome} (já estava anotado)`); continue; }
       await comiReceita(rec);
@@ -152,7 +170,7 @@ async function registrarDiaInteiro(t: string, opts: ProviderOptions): Promise<st
       linhas.push(`• ${r.refeicao}: ${rec.nome} · ~${k(rec.porcao.kcal)} kcal · ${k(rec.porcao.proteina)} g prot`);
       continue;
     }
-    const est = await estimar(r.texto, opts).catch(() => null);
+    const est = estimativas.get(r) ?? null;
     if (!est) { linhas.push(`• ${r.refeicao}: não entendi (${r.texto.slice(0, 40)})`); continue; }
     await registrar(`${r.refeicao.toLowerCase()}: ${r.texto}`, est.kcal, est.prot);
     kcal += est.kcal; prot += est.prot;
