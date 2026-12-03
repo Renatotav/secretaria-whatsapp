@@ -96,7 +96,7 @@ export function ContactsList({ links }: { links: Links }) {
 
 export type Snippet = { shortcut: string; title: string; body: string };
 
-/** Texto do atalho com botões: **negrito**, __itálico__, [link](…) e {clipboard} (o que está copiado). */
+/** Texto do atalho com botões: **negrito**, __itálico__, [link](…), {clipboard} (o que está copiado) e ☑ caixinha ({formtoggle}). */
 export function SnippetBody({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   function envolver(antes: string, depois: string, vazio: string) {
@@ -117,6 +117,12 @@ export function SnippetBody({ value, onChange }: { value: string; onChange: (v: 
     const certo = /^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`;
     envolver("[", `](${certo})`, "texto do link");
   }
+  // Caixinha do Text Blaze (03/12, ele: "poder criar quando quisesse"): o trecho selecionado só entra se marcar.
+  function caixinha() {
+    const nome = window.prompt("Nome da caixinha (ex.: Aguardando retorno)");
+    if (!nome?.trim()) return;
+    envolver(`{formtoggle: name=${nome.trim().replace(/[;{}]/g, "")}; default=no}`, "{endformtoggle}", "texto que entra só se marcar");
+  }
   const btn = { fontSize: 12, padding: "2px 9px", minWidth: 30 } as const;
   return (
     <div style={{ display: "grid", gap: 4 }}>
@@ -125,6 +131,7 @@ export function SnippetBody({ value, onChange }: { value: string; onChange: (v: 
         <button type="button" className="btn-ghost" style={{ ...btn, fontStyle: "italic" }} title="Itálico: __texto__" onClick={() => envolver("__", "__", "texto")}>I</button>
         <button type="button" className="btn-ghost" style={btn} title="Link: [texto](https://…)" onClick={link}>🔗 Link</button>
         <button type="button" className="btn-ghost" style={btn} title="Entra o que você copiou (Ctrl+C)" onClick={() => envolver("{clipboard}", "", "")}>📋 Copiado</button>
+        <button type="button" className="btn-ghost" style={btn} title="Selecione o trecho: ele só entra se você marcar a caixinha ao usar o atalho" onClick={caixinha}>☑ Caixinha</button>
       </div>
       <textarea ref={ref} aria-label="Texto" value={value} onChange={(e) => onChange(e.target.value)} rows={Math.min(10, Math.max(3, value.split("\n").length + 1))} style={{ width: "100%", fontSize: 12 }} />
     </div>
