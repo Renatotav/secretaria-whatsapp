@@ -29,7 +29,11 @@ const PEND = "refeicao:pendente";
 async function padraoDa(slot: (typeof SLOTS)[number], agora: Date): Promise<Padrao | null> {
   const fimHora = slot.desdeHora + (slot.desdeHora === 5 ? 6 : 4);
   const recentes = await prisma.corpoLog.findMany({ where: { kind: "comida", createdAt: { gte: new Date(agora.getTime() - 10 * 86_400_000) } }, orderBy: { createdAt: "desc" }, take: 60 });
-  const naFaixa = recentes.find((c) => { const h = new Date(c.createdAt.getTime() - 3 * 3600_000).getUTCHours(); return h >= slot.desdeHora && h < fimHora; });
+  // Primeiro pelo nome da refeição no texto ("almoço: …"; 03/12: o dia todo anotado à noite não achava nada pela hora).
+  const ROTULO: Record<number, RegExp> = { 5: /^caf[eé]/i, 11: /^almo[cç]o/i, 15: /^lanche(?! antes| depois| pr[eé]| p[oó]s)/i, 18: /^(?:jantar|janta)/i };
+  const nota = (c: { note: string | null }) => { try { return String((JSON.parse(c.note || "{}") as { texto?: string }).texto ?? ""); } catch { return ""; } };
+  const naFaixa = recentes.find((c) => ROTULO[slot.desdeHora].test(nota(c)))
+    ?? recentes.find((c) => { const h = new Date(c.createdAt.getTime() - 3 * 3600_000).getUTCHours(); return h >= slot.desdeHora && h < fimHora; });
   if (naFaixa) {
     const n = (() => { try { return JSON.parse(naFaixa.note || "{}") as { texto?: string; prot?: number; receita?: string }; } catch { return {}; } })();
     if (n.texto) return { texto: n.texto.replace(/^(?:café da manh[aã]|almoço|lanche[^:]*|jantar|noite):\s*/i, ""), kcal: naFaixa.value ?? 0, prot: n.prot ?? 0, receita: n.receita ?? null };
