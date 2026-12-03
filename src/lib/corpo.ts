@@ -8,7 +8,7 @@ import { brlMsg as brl } from "./format";
 import { normalizeItemCategory } from "./finance-taxonomy";
 import { applyTreinoCommand, treinoPainel } from "./treino";
 import { applyCorrecaoCarga, applyFizOTreino } from "./treino-guiado";
-import { gastoPelosDados } from "./tendencia-peso";
+import { gastoPelosDados, pesoParado } from "./tendencia-peso";
 import { comprasNutriPorSemana } from "./nutri";
 
 const DIA = 86_400_000;
@@ -365,6 +365,15 @@ export async function espelhoSemana(hoje = todayBRT()): Promise<string[]> {
     const kcal = dias.reduce((t, d) => t + d.kcal, 0) / dias.length, prot = dias.reduce((t, d) => t + d.prot, 0) / dias.length;
     const metaK = numeros?.kcal?.meta, metaP = meta?.value ? Math.round(1.6 * meta.value) : null;
     out.push(`🍽️ Comida registrada em ${porDia.size} de 7 dias · média ~${Math.round(kcal).toLocaleString("pt-BR")} kcal${metaK ? ` (meta ${metaK.toLocaleString("pt-BR")})` : ""} e ${Math.round(prot)} g de proteína${metaP ? ` (meta ${metaP})` : ""}`);
+  }
+  // Média parada há 2+ semanas: avisa e dá UM ajuste fácil (sem sermão).
+  const pesos = await prisma.corpoLog.findMany({ where: { kind: "peso", at: { gte: new Date(hoje.getTime() - 60 * DIA) } }, select: { at: true, value: true } });
+  const parado = pesoParado(pesos.filter((p) => p.value != null).map((p) => ({ at: p.at.toISOString(), value: p.value! })), hoje);
+  if (parado) {
+    const kg = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+    out.push(`⚖️ A média do peso quase não mexeu em ${parado.dias} dias (${kg(parado.de)} → ${kg(parado.para)} kg). ` +
+      (porDia.size < 5 ? "Registra a comida todos os dias desta semana: aí dá para ver o que está entrando e ajustar certo."
+        : "Hora de um ajuste pequeno: uns 200 kcal a menos por dia (ex.: um prato com ovo e queijo a menos)."));
   }
   const humores = diario.map((d) => d.mood).filter(Boolean);
   if (humores.length) {

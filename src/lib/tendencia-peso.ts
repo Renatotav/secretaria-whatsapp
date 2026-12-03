@@ -34,3 +34,19 @@ export function gastoPelosDados(
   const comeu = [...porDia.values()].reduce((s, v) => s + v, 0) / porDia.size;
   return { gasto: Math.round(comeu - ((t.at(-1)! - t[0]) * 7700) / dias), dias: porDia.size };
 }
+
+/**
+ * Média do peso parada (03/12/2026, pedido dele): a tendência caiu menos de 0,3 kg em pelo menos 14 dias
+ * (com ≥ 4 pesagens nas últimas 3 semanas). Devolve de quanto para quanto, ou null se está caindo ou falta dado.
+ */
+export function pesoParado(pesos: { at: string; value: number }[], hoje = new Date()): { de: number; para: number; dias: number } | null {
+  const desde = hoje.getTime() - 21 * 86_400_000;
+  const ordenados = [...pesos].sort((a, b) => a.at.localeCompare(b.at));
+  const t = tendenciaPeso(ordenados);
+  const idx = ordenados.map((p, i) => [p, i] as const).filter(([p]) => new Date(p.at).getTime() >= desde).map(([, i]) => i);
+  if (idx.length < 4) return null;
+  const ini = idx[0], fim = idx[idx.length - 1];
+  const dias = Math.round((new Date(ordenados[fim].at).getTime() - new Date(ordenados[ini].at).getTime()) / 86_400_000);
+  if (dias < 14 || t[ini] - t[fim] >= 0.3) return null;
+  return { de: t[ini], para: t[fim], dias };
+}

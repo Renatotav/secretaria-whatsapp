@@ -994,3 +994,12 @@ test("Só '178 km' é o km da scooter, não diário (02/12)", () => {
   assert.ok(!re.test("andei 5 km") && !re.test("corri 5 km hoje"));
 });
 
+test("Média do peso parada há 2+ semanas avisa; caindo não (03/12)", async () => {
+  const { pesoParado } = await import("../src/lib/tendencia-peso");
+  const hoje = new Date("2026-12-20T12:00:00Z");
+  const dia = (d: number, v: number) => ({ at: new Date(hoje.getTime() - d * 86_400_000).toISOString(), value: v });
+  assert.ok(pesoParado([dia(20, 110), dia(14, 110.2), dia(7, 109.9), dia(1, 110.1)], hoje));
+  assert.equal(pesoParado([dia(20, 112), dia(14, 111), dia(7, 110), dia(1, 109)], hoje), null);
+  assert.equal(pesoParado([dia(5, 110), dia(1, 110)], hoje), null);
+});
+
