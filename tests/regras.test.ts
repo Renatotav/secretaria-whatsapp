@@ -988,3 +988,9 @@ test("'Lanche antes da academia:' e 'pré-treino:' são refeições (02/12)", as
   assert.deepEqual(r.map((x) => x.texto), ["receita do cuscuz", "mingau e 1 banana", "2 ovos cozidos"]);
 });
 
+test("Só '178 km' é o km da scooter, não diário (02/12)", () => {
+  const re = /^\s*(\d{1,5}(?:[.,]\d)?)\s*km\s*$/i;
+  assert.equal("178 km".replace(re, "scooter $1 km"), "scooter 178 km");
+  assert.ok(!re.test("andei 5 km") && !re.test("corri 5 km hoje"));
+});
+

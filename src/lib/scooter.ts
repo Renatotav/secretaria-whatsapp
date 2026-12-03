@@ -88,7 +88,9 @@ function dayFrom(t: string): Date | null {
 /** Comando da scooter, ou null se a mensagem não é sobre ela. */
 export async function applyScooterCommand(text: string): Promise<string | null> {
   // "registra 120 km na scooter" = "scooter 120 km".
-  const t = text.trim().replace(/[.!]+$/, "").replace(/^\s*(?:registra|anota|lan[cç]a|marca)\s+(.+?)\s+(?:na|da|pra|para\s+a)\s+(scooter|moto)\s*$/i, "scooter $1");
+  const t = text.trim().replace(/[.!]+$/, "").replace(/^\s*(?:registra|anota|lan[cç]a|marca)\s+(.+?)\s+(?:na|da|pra|para\s+a)\s+(scooter|moto)\s*$/i, "scooter $1")
+    // Só "178 km" (02/12: a resposta ao "manda em texto" virou diário): o único km que ele manda é o da scooter.
+    .replace(/^\s*(\d{1,5}(?:[.,]\d)?)\s*km\s*$/i, "scooter $1 km");
   if (!t || t.length > 200 || (MONEY_RE.test(t) && !/^\s*tarifa\b/i.test(t))) return null;
 
   if (STATUS_RE.test(t)) return scooterStatus();
