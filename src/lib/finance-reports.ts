@@ -296,6 +296,8 @@ export async function vrBalanceShort(): Promise<string> {
   const balance = paid.reduce((sum, e) => sum + (e.type === "income" ? e.amount : -e.amount), 0);
   const next = await prisma.financeEntry.findFirst({ where: { ...isVoucher, type: "income", status: "pending" }, orderBy: { date: "asc" } });
   const days = next ? Math.ceil((next.date.getTime() - todayBRT().getTime()) / 86400000) : 0;
+  // Crédito previsto já passou e não foi confirmado: o saldo sai negativo e errado (02/12 "VR: R$ -106,27").
+  if (next && days < 1) return `🍔 VR: o crédito de ${formatDayMonth(next.date)} caiu? Mande *caiu ${String(Math.round(next.amount * 100) / 100).replace(".", ",")} no VR* (o valor que entrou).`;
   return `🍔 VR: ${brl(balance)}${next && days >= 1 ? ` (${brl(Math.max(0, balance) / days)}/dia até ${formatDayMonth(next.date)})` : ""}`;
 }
 

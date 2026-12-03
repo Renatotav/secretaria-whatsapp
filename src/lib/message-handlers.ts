@@ -2080,11 +2080,13 @@ const paidUnitPrice = (i: { amount: number; quantity: number; unitPrice: number 
  * mesmo item foi comprado (outra nota) e lista o que mudou ≥5% e ≥R$ 0,20.
  */
 async function priceChanges(entryId: string, items: { name: string; amount: number; quantity: number; unitPrice: number }[]): Promise<string> {
+  // Desconto no total da nota (02/12: ovo "R$ 17,89, +79%" com R$ 18,65 de desconto na nota): não dá para saber o preço de cada item.
+  if (items.some((i) => i.amount < 0)) return "";
   const previous = await prisma.invoiceItem.findMany({
-    where: { financeEntryId: { not: entryId } },
+    where: { financeEntryId: { not: entryId }, financeEntry: { invoiceItems: { none: { amount: { lt: 0 } } } } },
     orderBy: { createdAt: "desc" },
     take: 3000,
-    select: { name: true, amount: true, quantity: true, unitPrice: true, createdAt: true },
+    select: { name: true, amount: true, quantity: true, unitPrice: true, createdAt: true, financeEntry: { select: { purchaseDate: true, date: true } } },
   });
   const lastByKey = new Map<string, (typeof previous)[number]>();
   for (const p of previous) if (!lastByKey.has(itemKey(p.name))) lastByKey.set(itemKey(p.name), p);
@@ -2103,7 +2105,7 @@ async function priceChanges(entryId: string, items: { name: string; amount: numb
     if (Math.abs(pct) < 5 || Math.abs(now - before) < 0.2) continue;
     changes.push({
       pct,
-      text: `${pct > 0 ? "📈" : "📉"} ${i.name}: ${brl(before)} → ${brl(now)} (${pct > 0 ? "+" : ""}${pct.toFixed(0)}%, desde ${formatDayMonth(last.createdAt)})`,
+      text: `${pct > 0 ? "📈" : "📉"} ${i.name}: ${brl(before)} → ${brl(now)} (${pct > 0 ? "+" : ""}${pct.toFixed(0)}%, desde ${formatDayMonth(last.financeEntry.purchaseDate ?? last.financeEntry.date)})`,
     });
   }
   if (changes.length === 0) return "";
@@ -2392,7 +2394,9 @@ async function saveParsedInvoice(config: AgentConfig, invoice: InvoiceEntry, cap
     : `Pagamento: ${paymentLabel(paymentMethod, invoiceDate)}.\n${paymentMethod === "cartão" ? PAYMENT_QUESTION : paymentMethod === "ticket" ? "Se não foi no VR, responda *1* cartão · *2* pix · *3* débito." : "Pagou de outro jeito? Responda *1* cartão · *2* pix · *5* VR"}\nPagou parte em cada? Responda *100 no VR e o resto no cartão*.${splitText ? `\n${splitText}` : ""}`;
   let response = `✅ Nota fiscal de ${brl(invoice.total)} salva com sucesso!\n(${invoice.items.length} itens registrados em detalhes na sua dashboard${invoice.fromSefaz ? " — conferidos na SEFAZ, valores oficiais" : ""})\n${payLine}${detective}`;
 
-  if (finalMood === "neutro") response += askMoodFor(entry.id, purchaseDate, "Percebi esse gasto.");
+  // Mercado no VR é o dinheiro certo para comida (02/12, "tá horrível"): sem pergunta de humor nem aviso de teto/sermão.
+  const noVr = paymentMethod === "ticket";
+  if (finalMood === "neutro" && !noVr) response += askMoodFor(entry.id, purchaseDate, "Percebi esse gasto.");
 
   // Teto da categoria (aviso a partir de 70%) e previsão do mês — mesma regra
   // do gasto lançado por mensagem.
@@ -2400,7 +2404,7 @@ async function saveParsedInvoice(config: AgentConfig, invoice: InvoiceEntry, cap
   // No cartão o teto é o do mês da fatura (12/11 no cartão conta em dezembro): diz o mês, senão parece
   // contradizer o "Seu dia", que mostra o mês corrente.
   const mesTeto = MONTHS_PT[entry.date.getMonth()];
-  const b = items.find((x) => x.category === invoice.category);
+  const b = noVr ? undefined : items.find((x) => x.category === invoice.category);
   if (b) {
     const percent = (b.spent / b.limit) * 100;
     if (percent >= 100) {
