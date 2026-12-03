@@ -118,10 +118,15 @@ export function SnippetBody({ value, onChange }: { value: string; onChange: (v: 
     envolver("[", `](${certo})`, "texto do link");
   }
   // Caixinha do Text Blaze (03/12, ele: "poder criar quando quisesse"): o trecho selecionado só entra se marcar.
+  // Sem trecho selecionado, o que ele digita É o texto (03/12: digitou "aguardando retorno." e saiu o texto de exemplo).
   function caixinha() {
-    const nome = window.prompt("Nome da caixinha (ex.: Aguardando retorno)");
-    if (!nome?.trim()) return;
-    envolver(`{formtoggle: name=${nome.trim().replace(/[;{}]/g, "")}; default=no}`, "{endformtoggle}", "texto que entra só se marcar");
+    const el = ref.current;
+    const selecionado = el ? value.slice(el.selectionStart, el.selectionEnd).trim() : "";
+    const digitado = window.prompt(selecionado ? "Nome da caixinha" : "Texto que só entra se marcar a caixinha (ex.: , aguardando retorno.)", selecionado.slice(0, 40));
+    if (!digitado?.trim()) return;
+    const nome = (selecionado ? digitado : digitado.replace(/^[\s,;.]+/, "")).trim().replace(/[;{}]/g, "").slice(0, 40);
+    if (selecionado) envolver(`{formtoggle: name=${nome}; default=no}`, "{endformtoggle}", "");
+    else envolver(`{formtoggle: name=${nome}; default=no}${digitado}{endformtoggle}`, "", "");
   }
   const btn = { fontSize: 12, padding: "2px 9px", minWidth: 30 } as const;
   return (
