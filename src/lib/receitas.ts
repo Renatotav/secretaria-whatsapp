@@ -50,7 +50,7 @@ export async function salvarReceita(texto: string, opts: ProviderOptions): Promi
       role: "user",
       content:
         `Receita colada por ele:\n"""\n${texto.slice(0, 4000)}\n"""\n\n` +
-        "Transforme em JSON. Para cada ingrediente, escolha o alimento MAIS PARECIDO da tabela TACO abaixo no estado em que entra na receita (cru se vai ser cozido na receita). Equivalências (a TACO não tem estes): flocão/cuscuz de milho = 'Farinha, de milho, amarela'; queijo coalho = 'Queijo, minas, meia cura'; granola = 'Aveia, flocos, crua'; maçã = 'Maçã, Fuji, com casca, crua' (nunca 'Banana, maçã', que é banana); pão de forma = 'Pão, trigo, forma, integral'; peito de frango = 'Frango, peito, sem pele, cru' e a quantidade em gramas (ovo inteiro ≈ 50 g; fatia de queijo coalho ≈ 22 g; colher de sopa de óleo ≈ 8 g). Água e sal: alimentoId null e gramas 0. " +
+        "Transforme em JSON. Para cada ingrediente, escolha o alimento MAIS PARECIDO da tabela TACO abaixo no estado em que entra na receita (cru se vai ser cozido na receita). Equivalências (a TACO não tem estes): flocão/cuscuz de milho = 'Farinha, de milho, amarela'; queijo coalho = 'Queijo, minas, meia cura'; granola = 'Granola (rótulo dele)'; maçã = 'Maçã, Fuji, com casca, crua' (nunca 'Banana, maçã', que é banana); pão de forma = 'Pão, trigo, forma, integral'; peito de frango = 'Frango, peito, sem pele, cru' e a quantidade em gramas (ovo inteiro ≈ 50 g; fatia de queijo coalho ≈ 22 g; colher de sopa de óleo ≈ 8 g). Água e sal: alimentoId null e gramas 0. " +
         'Nome com a grafia certa mesmo que ele escreva errado (ex.: "mingal" → "Mingau"). Se não vier modo de preparo, escreva 2 ou 3 passos simples e óbvios para os ingredientes. ' +
         'Responda SÓ JSON: {"nome":"nome curto","porcoes":1,"minutos":20,"ingredientes":[{"texto":"80 g de flocão de milho","alimentoId":33,"gramas":80}],"preparo":["passo curto 1","passo 2"]}\n\nTACO (id|nome):\n' +
         taco.map((a) => `${a.id}|${a.nome}`).join("\n"),
@@ -130,4 +130,19 @@ export async function applyReceitaCommand(text: string, opts: ProviderOptions): 
     return `🍳 Anotei: ${porcoes !== 1 ? `${String(porcoes).replace(".", ",")}× ` : ""}*${r.nome}* · ~${k(r.porcao.kcal * porcoes)} kcal · ${k(r.porcao.proteina * porcoes)} g proteína.`;
   }
   return null;
+}
+
+/**
+ * Produtos de rótulo que a TACO não tem (02/12: a granola dele, Biosoft, foto do rótulo: 40 g = 142 kcal,
+ * 3,4 g proteína, 3,0 g gordura, 2,9 g fibra). Entram na tabela Alimento no boot, com id acima da TACO (1–597).
+ */
+const ROTULOS = [{ id: 9001, nome: "Granola (rótulo dele)", grupo: "Rótulo", kcal: 355, carbo: 63, proteina: 8.5, gordura: 7.5, fibra: 7.3 }];
+
+export async function garantirRotulos(): Promise<void> {
+  for (const r of ROTULOS) await prisma.alimento.upsert({ where: { id: r.id }, create: r, update: r });
+  // Receitas salvas antes contavam a granola como aveia: aponta para o rótulo.
+  const lista = await ler();
+  let mudou = false;
+  for (const r of lista) for (const i of r.ingredientes) if (/granola/i.test(i.texto) && i.alimentoId !== 9001) { i.alimentoId = 9001; mudou = true; }
+  if (mudou) await gravar(lista);
 }
