@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { generateResponse, VISION_FALLBACK } from "./openai";
+import { generateResponse, generateVisionResponse, VISION_FALLBACK } from "./openai";
 import { analyzePrivateMessage, detectCommitment } from "./analyzer";
 import { parseInvoiceImage, parseStatementEntries, parseStatementImage, readImage, routePersonalMessage, type InvoiceEntry, type StatementEntry } from "./personal-router";
 import { extractAndSaveTickets } from "./ticket-extractor";
@@ -34,7 +34,7 @@ import { applyYoutube } from "./youtube";
 import { applyCreditCommand, creditWarning } from "./ai-credit";
 import { applyUsageCommand } from "./work-usage";
 import { extractPdfText, holderMatches, pdfPasswordError, splitCardSections } from "./pdf";
-import { fetchNfce, repairNfeKey } from "./nfce";
+import { fetchNfce, repairNfeKey, validNfeKey } from "./nfce";
 import { jaNoApp, lerCsvNubank, lerOfx, movimentoParaLancamento, pagaFatura } from "./extrato-banco";
 import { budgetStatus, dayRange, formatDayMonth, isoDay, MESES_FALA, SO_SALARIO, spentBetween, WEEKDAYS } from "./finance-common";
 import { applyInvoiceDates, applyMerchantMemory, avisosFatura, budgetAlertsAfterImport, contaPeloNome, palavrasDaLoja, projectAndInsertFinanceEntries } from "./statement-import";
@@ -2173,6 +2173,13 @@ async function handleInvoiceImageInner(base64: string, mimetype: string, caption
   let daSefaz = false;
   // A chave lida do QR é exata; a da IA pode vir com dígito trocado.
   chaveQr ??= await chaveDoQr(base64);
+  // Só o rodapé da nota (04/12: QR em papel térmico que o leitor não pega, sem itens nem total na foto):
+  // a IA lê a chave impressa e o dígito verificador confere; com ela, a SEFAZ dá a nota inteira.
+  if (!invoice && !chaveQr) {
+    const lida = await generateVisionResponse(base64, mimetype, "Copie a chave de acesso da NFC-e impressa nesta foto (44 dígitos, perto de 'Consulte pela Chave de Acesso'). Responda só os 44 dígitos, sem espaços. Se não houver, responda NADA.", providerOpts).catch(() => "");
+    chaveQr = validNfeKey(lida.replace(/\D/g, ""));
+    if (chaveQr) invoice = { total: 0, items: [], category: "Alimentação", subcategory: "Supermercado", accessKey: chaveQr } as unknown as InvoiceEntry;
+  }
   if (invoice && chaveQr) invoice.accessKey = chaveQr;
   if (invoice?.accessKey) {
     const chave = repairNfeKey(invoice.accessKey, { cnpj: invoice.issuerCnpj, serie: invoice.nfceSeries, numero: invoice.nfceNumber });
