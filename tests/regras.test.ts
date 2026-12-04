@@ -1027,3 +1027,11 @@ test("'Não comi mingal' respondendo o lembrete vira comida (04/12)", () => {
   assert.equal("não, 2 ovos cozidos".match(re)?.[1], "2 ovos cozidos");
   assert.equal("não".match(re), null);
 });
+
+test("Fatura × app linha a linha: o que falta no app pelo valor, contando repetidas (04/12)", async () => {
+  const { linhasSemPar } = await import("../src/lib/message-handlers");
+  const fatura = [{ description: "BAR", amount: 22 }, { description: "BAR", amount: 22 }, { description: "PIZZA", amount: 49.1 }];
+  assert.deepEqual(linhasSemPar(fatura, [{ amount: 22 }, { amount: 49.1 }]).map((x) => x.amount), [22]);
+  assert.equal(linhasSemPar(fatura, [{ amount: 22 }, { amount: 22 }, { amount: 49.1 }]).length, 0);
+});
+

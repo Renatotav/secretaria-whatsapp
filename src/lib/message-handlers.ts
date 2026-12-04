@@ -1463,8 +1463,15 @@ ${piece}`;
       ? `\n🧮 Conferi: ${brl(read)} = ${total !== null ? "total da fatura" : "subtotal da fatura"} ✅`
       : `\n🧮 Conferi: li ${brl(read)}, mas a fatura diz ${brl(expected)} (diferença ${brl(Math.abs(diff))}). Vale dar uma olhada no painel.`;
   }
-  if (due) check += await cardBillAfterImport(due, started, touchedIds, expected);
+  if (due) check += await cardBillAfterImport(due, started, touchedIds, expected, entries);
   await notifyOwner(config, check);
+}
+
+/** Linhas de `a` sem par de mesmo valor (centavo) em `b`, contando repetidas: 2× R$ 22 na fatura e 1× no app → falta 1. */
+export function linhasSemPar<T extends { amount: number }>(a: T[], b: { amount: number }[]): T[] {
+  const sobra = new Map<number, number>();
+  for (const x of b) { const c = Math.round(x.amount * 100); sobra.set(c, (sobra.get(c) ?? 0) + 1); }
+  return a.filter((x) => { const c = Math.round(x.amount * 100); const n = sobra.get(c) ?? 0; if (n > 0) { sobra.set(c, n - 1); return false; } return true; });
 }
 
 /**
@@ -1472,7 +1479,7 @@ ${piece}`;
  * o app vai cobrar) e o que ficou no app sem aparecer na fatura — previsão que
  * não veio, gasto anotado à mão com valor errado ou repetido. Não apaga nada.
  */
-async function cardBillAfterImport(due: Date, started: Date, touchedIds: string[], expected: number | null): Promise<string> {
+async function cardBillAfterImport(due: Date, started: Date, touchedIds: string[], expected: number | null, lidas: StatementEntry[] = []): Promise<string> {
   const from = new Date(due.getTime() - 12 * 3600_000), to = new Date(due.getTime() + 36 * 3600_000);
   const bill = await prisma.financeEntry.findMany({
     where: { paymentMethod: "cartão", card: "", date: { gte: from, lt: to } },
@@ -1489,6 +1496,9 @@ async function cardBillAfterImport(due: Date, started: Date, touchedIds: string[
   let out = `\n💳 *Fatura de ${dueTxt} no app: ${brl(total)}* (valor real, já com o que eu troquei).`;
   if (expected !== null && Math.abs(total - expected) >= 0.05) {
     out += `\n⚠️ No app a fatura ficou ${brl(total)}, mas o PDF diz ${brl(expected)} (diferença ${brl(Math.abs(total - expected))}). Os lançamentos abaixo explicam a diferença: nada apago sem o seu "sim".`;
+    // Linha a linha pelo valor (04/12: faltavam R$ 69,88 e ninguém sabia quais): o que a fatura tem e o app não.
+    const faltam = linhasSemPar(lidas.filter((e) => e.type === "expense").map((e) => ({ description: e.description, amount: e.amount })), bill.filter((e) => e.type === "expense"));
+    if (faltam.length) out += `\n🧾 Na fatura e não no app (pelo valor):\n${faltam.slice(0, 10).map((e) => `• ${e.description} — ${brl(e.amount)}`).join("\n")}`;
   }
   const avisos = avisosFatura(bill, daFatura);
   if (avisos.length) out += `\n${avisos.map((a) => `⚠️ ${a}`).join("\n")}`;
