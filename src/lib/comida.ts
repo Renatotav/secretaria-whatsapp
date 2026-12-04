@@ -35,6 +35,8 @@ async function somar(itens: Item[]) {
   const al = new Map((await prisma.alimento.findMany({ where: { id: { in: ids } } })).map((a) => [a.id, a]));
   let kcal = 0, prot = 0;
   const linhas = itens.map((i) => {
+    // Bebida zero/diet não tem caloria, mesmo se a IA ligar ao refrigerante comum (04/12: "caju zero" deu 136 kcal).
+    if (/\b(zero|diet)\b/i.test(i.alimento)) return `• ${i.alimento}: 0 kcal`;
     const a = i.id != null ? al.get(i.id) : null;
     if (!a) return `• ${i.alimento}: sem dado na tabela`;
     const c = (a.kcal * i.gramas) / 100, p = (a.proteina * i.gramas) / 100;
@@ -100,7 +102,7 @@ export async function applyComidaCommand(text: string, opts: ProviderOptions): P
 
 /** Texto do que comeu → itens da TACO pela porção comum (a IA estima as gramas). */
 // Como a IA estima porções e escolhe o alimento da TACO (vale para uma refeição ou para o dia inteiro).
-const REGRAS_PORCAO = `Separe cada alimento, estime as gramas de uma porção brasileira comum (coxinha média 80 g, prato de arroz 150 g, concha de feijão 140 g, pão francês 50 g, lata 350, long neck 330) e escolha o id da TABELA mais parecido no estado em que foi comido (cozido, frito…). Comida comum NUNCA fica null: use o mais parecido. Equivalências (a tabela não tem estes nomes): queijo coalho = 'Queijo, minas, meia cura'; granola = 'Granola (rótulo dele)'; maçã = 'Maçã, Fuji, com casca, crua' (nunca 'Banana, maçã', que é banana); frango frito = 'Frango, peito, sem pele, grelhado' mais uma linha 'óleo' de 10 g ('Óleo, de soja'); ovo = SEMPRE inteiro, com gema ('Ovo, de galinha, inteiro, cozido/10minutos', frito = 'inteiro, frito'; clara só se ele disser clara), ovo grande 50 g; pão de forma = 'Pão, trigo, forma, integral' (fatia 25 g); flocão/cuscuz = 'Cuscuz, de milho, cozido com sal'; banana média 80 g. null só para água, sal e temperos.`;
+const REGRAS_PORCAO = `Separe cada alimento, estime as gramas de uma porção brasileira comum (coxinha média 80 g, prato de arroz 150 g, concha de feijão 140 g, pão francês 50 g, lata 350, long neck 330) e escolha o id da TABELA mais parecido no estado em que foi comido (cozido, frito…). Comida comum NUNCA fica null: use o mais parecido. Equivalências (a tabela não tem estes nomes): queijo coalho = 'Queijo, minas, meia cura'; granola = 'Granola (rótulo dele)'; maçã = 'Maçã, Fuji, com casca, crua' (nunca 'Banana, maçã', que é banana); frango frito = 'Frango, peito, sem pele, grelhado' mais uma linha 'óleo' de 10 g ('Óleo, de soja'); ovo = SEMPRE inteiro, com gema ('Ovo, de galinha, inteiro, cozido/10minutos', frito = 'inteiro, frito'; clara só se ele disser clara), ovo grande 50 g; pão de forma = 'Pão, trigo, forma, integral' (fatia 25 g); flocão/cuscuz = 'Cuscuz, de milho, cozido com sal'; banana média 80 g; pipoca pronta: tigela 40 g, saco de micro-ondas 60 g ('Pipoca, com óleo de soja, sem sal'), manteiga só se ele disser. Bebida zero/diet/light (refrigerante zero, Coca zero, suco zero) = 0 kcal: alimentoId null e gramas 0, nunca o refrigerante comum. null só para água, sal, temperos e bebida zero.`;
 
 async function estimar(comeu: string, opts: ProviderOptions): Promise<{ kcal: number; prot: number; linhas: string[] } | null> {
   return (await estimarVarios([comeu], opts))[0];
