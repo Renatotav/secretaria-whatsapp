@@ -1009,3 +1009,14 @@ test("Só o valor depois da foto do prato é o gasto da refeição (04/12)", asy
   for (const t of ["18 reais uber", "gastei 18 no mercado", "comi 2 ovos"]) assert.ok(!SO_VALOR_RE.test(t), t);
 });
 
+
+test("Teto da semana conta só o gasto do dia a dia, fora do VR (04/12)", async () => {
+  const { gastoDoDiaADia } = await import("../src/lib/semana-gastos");
+  const e = (description: string, category = "Alimentação", paymentMethod = "cartão", account = "Principal") => ({ description, category, paymentMethod, account });
+  assert.ok(gastoDoDiaADia(e("Cerveja no barzinho", "Saídas")));
+  assert.ok(gastoDoDiaADia(e("Almoço", "Alimentação", "pix")));
+  assert.ok(!gastoDoDiaADia(e("Nota Fiscal (13 itens)", "Alimentação", "ticket", "VR")));
+  assert.ok(!gastoDoDiaADia(e("MOVYX - Parcela 4/5", "Scooter")));
+  assert.ok(!gastoDoDiaADia(e("SUA ACADEMIA (previsto)", "Saúde")));
+  assert.ok(!gastoDoDiaADia(e("Aluguel", "Moradia", "pix")));
+});

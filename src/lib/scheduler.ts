@@ -21,6 +21,7 @@ import { creditWarning } from "./ai-credit";
 import { billsDueSpeech, notifyOwner } from "./message-handlers";
 import { perguntarDiario } from "./diario-checkin";
 import { SLOTS, lembreteRefeicao } from "./lembrete-refeicao";
+import { avisoDaSemana } from "./semana-gastos";
 import { applyMonthResultToReserve, invoiceEveSpeech, notifyAffordableWishes } from "./finance-commands";
 import { pruneProcessedMessages, pruneContactMessages } from "./flow-state";
 import { buildWorkBriefing, buildWorkNewAlerts, meetingTicketBrief } from "./work";
@@ -47,6 +48,7 @@ let lastWorkAlertSlot = "";
 let lastEscalaSync: number | null = null; // fim da última cópia do escala já vista
 let lastCheckinSlot = "";
 let lastRefeicaoSlot = ""; // "2026-12-02 13:40": lembrete de refeição já conferido // "2026-11-27 manha": pergunta do diário já feita
+let lastSemanaSlot = ""; // dia em que o aviso da semana já foi conferido (20:30)
 let lastAnsweredRequest = 0; // pedido do botão já respondido ("nada novo" sai uma vez só)
 
 let ticking = false; // uma volta por vez: se a anterior ainda roda, pula esta
@@ -375,6 +377,17 @@ export function startScheduler(): void {
           if (msg) await notifyOwner(config, msg);
         } catch (err) {
           console.error("[refeição] lembrete falhou", err);
+        }
+      }
+
+      // Teto da semana fora do VR (04/12, pedido dele): aviso no fim do dia, uma vez por nível.
+      if (hhmm === "20:30" && lastSemanaSlot !== todayDate && config.ownerPhone) {
+        lastSemanaSlot = todayDate;
+        try {
+          const msg = await avisoDaSemana(now);
+          if (msg) await notifyOwner(config, msg);
+        } catch (err) {
+          console.error("[semana] aviso falhou", err);
         }
       }
 
