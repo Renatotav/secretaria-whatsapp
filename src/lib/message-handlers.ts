@@ -2499,7 +2499,8 @@ async function checkCommitment(phone: string, contactName: string, conversationI
   if (!c.found || !c.date) return;
   const event = brtDate(c.date, c.time);
   if (event.getTime() < Date.now() - 3600_000) return; // já passou
-  const key = `${phone}|${c.date}|${c.time ?? ""}`;
+  // Sem a hora na chave: a mesma conversa lida duas vezes vinha uma com "08:00" e outra sem hora (04/12, sugestão repetida).
+  const key = `${phone}|${c.date}`;
   if (Date.now() - (recentCommitments.get(key) ?? 0) < 24 * 3600_000) return;
   recentCommitments.set(key, Date.now());
   pendingCommitment = { title: c.title || "Compromisso", contactName, event, hasTime: !!c.time, at: Date.now() };
