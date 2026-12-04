@@ -1020,3 +1020,10 @@ test("Teto da semana conta só o gasto do dia a dia, fora do VR (04/12)", async 
   assert.ok(!gastoDoDiaADia(e("SUA ACADEMIA (previsto)", "Saúde")));
   assert.ok(!gastoDoDiaADia(e("Aluguel", "Moradia", "pix")));
 });
+
+test("'Não comi mingal' respondendo o lembrete vira comida (04/12)", () => {
+  const re = /^\s*n[aã]o\b[\s,.!;:-]+([\s\S]{3,})$/i;
+  assert.equal("Não Comi mingal".match(re)?.[1], "Comi mingal");
+  assert.equal("não, 2 ovos cozidos".match(re)?.[1], "2 ovos cozidos");
+  assert.equal("não".match(re), null);
+});

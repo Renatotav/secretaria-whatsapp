@@ -123,7 +123,9 @@ export async function applyReceitaCommand(text: string, opts: ProviderOptions): 
   if (comi) {
     const lista = await listarReceitas();
     const pedido = sem(comi[1]).replace(/\b(o|a|um|uma|de|do|da|meu|minha|metade|meia|porcao|porcoes|\d+[.,]?\d*\s*x?)\b/g, " ").split(/\s+/).filter((p) => p.length > 2);
-    const r = pedido.length ? lista.find((x) => pedido.every((p) => sem(x.nome).includes(p))) : null;
+    // "mingal" acha o Mingau (04/12): palavra de 5+ letras vale sem a última letra.
+    const tem = (nome: string, p: string) => sem(nome).includes(p) || (p.length >= 5 && sem(nome).includes(p.slice(0, -1)));
+    const r = pedido.length ? lista.find((x) => pedido.every((p) => tem(x.nome, p))) : null;
     if (!r) return null; // não é receita salva: segue para o "comi…" normal
     const porcoes = porcoesDoTexto(t);
     await comiReceita(r, porcoes);

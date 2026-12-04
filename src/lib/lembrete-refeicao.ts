@@ -90,3 +90,19 @@ export async function applyLembreteRefeicaoCommand(text: string): Promise<string
   await prisma.flowState.upsert({ where: { key: KEY }, create: { key: KEY, value }, update: { value } });
   return off ? "🔕 Certo, não lembro mais das refeições. Para voltar: *lembra das refeições*." : "🔔 Combinado: depois de cada refeição, se você ainda não registrou, eu lembro.";
 }
+
+/**
+ * "Não, comi mingau" respondendo o lembrete (04/12 foi para o diário): devolve o que ele comeu para seguir o caminho da comida.
+ * Só até 3 h depois do lembrete; limpa a pergunta.
+ */
+export async function oQueComeuNoLugar(text: string): Promise<string | null> {
+  const m = text.match(/^\s*n[aã]o\b[\s,.!;:-]+([\s\S]{3,})$/i);
+  if (!m || /^\s*(?:sei|quero|precisa|lembr|fui|deu|tive)\b/i.test(m[1])) return null;
+  const r = await prisma.flowState.findUnique({ where: { key: PEND } });
+  const v = r?.value as { at: number } | undefined;
+  if (!v || Date.now() - v.at > 3 * 3600_000) return null;
+  await prisma.flowState.deleteMany({ where: { key: PEND } });
+  const resto = m[1].trim();
+  return /^(?:comi|almocei|jantei|lanchei|tomei)\b/i.test(resto) ? resto : `comi ${resto}`;
+}
+

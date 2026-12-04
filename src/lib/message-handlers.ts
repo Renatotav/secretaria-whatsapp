@@ -15,7 +15,7 @@ import { applyReceitaCommand } from "./receitas";
 import { applyCardapioCommand } from "./cardapio-vr";
 import { dicaDaCompra } from "./dica-compra";
 import { chaveDoQr } from "./qr-nota";
-import { applyComiPadrao, applyLembreteRefeicaoCommand } from "./lembrete-refeicao";
+import { applyComiPadrao, applyLembreteRefeicaoCommand, oQueComeuNoLugar } from "./lembrete-refeicao";
 import { applySemanaCommand } from "./semana-gastos";
 import { applyComidaCommand, comidaPorFoto, ehComida, treinoPorPrint } from "./comida";
 import { isBesteiraItem, normalizaCategoria, normalizeItemCategory, spreadDiscount, taxonomyPrompt } from "./finance-taxonomy";
@@ -764,6 +764,9 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
     await notifyOwner(config, ytReply);
     return;
   }
+  // "Não, comi mingau" respondendo o lembrete de refeição: segue como comida, nunca diário (04/12).
+  const noLugar = await oQueComeuNoLugar(joinedText).catch(() => null);
+  if (noLugar) joinedText = noLugar;
   const workReply = (await attachPendingWorkChat(joinedText)) ?? (await applyCheckinSkip(joinedText)) ?? (await applyAcessoPersonalCommand(joinedText)) ?? (await applyLembreteRefeicaoCommand(joinedText)) ?? (await applyComiPadrao(joinedText)) ?? (await applySemanaCommand(joinedText)) ?? (await applyWorkCommand(joinedText)) ?? (await applyAlertRuleCommand(joinedText)) ?? (await applyMcpCommand(joinedText)) ?? (await applyScooterCommand(joinedText)) ?? (await applyCorpoCommand(joinedText)) ?? (await applyStravaCommand(joinedText)) ?? (await applyCardapioCommand(joinedText, getProviderOpts(config))) ?? (await applyReceitaCommand(joinedText, getProviderOpts(config))) ?? (await applyComidaCommand(joinedText, getProviderOpts(config))) ?? (await applyAlexaCommand(joinedText)) ?? (await applyCreditCommand(joinedText)) ?? (await applySpentDayCommand(joinedText)) ?? (await applyAttentionCommand(joinedText)) ?? (await applyExplainLimitCommand(joinedText)) ?? (await applyQuickReportCommand(joinedText, getProviderOpts(config))) ?? (await applyHistoryCommand(joinedText)) ?? (await (await import("./health")).applyHealthCommand(joinedText, config)) ?? (await applyAiLabCommand(joinedText, (t) => notifyOwner(config, t))) ?? (await applyExtrasCommand(joinedText)) ?? (await applyUsageCommand(joinedText)) ?? (await applyOutlookCommand(joinedText)) ?? (await applyAirconCommand(joinedText)) ?? (await applySaidasCommand(joinedText));
   if (workReply) {
     await notifyOwner(config, workReply);
