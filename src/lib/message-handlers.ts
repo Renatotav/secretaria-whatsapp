@@ -725,6 +725,12 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
   // (Com um print ou nota esperando resposta, o número é para eles.)
   if (!pendingImageDraft && !pendingInvoiceDraft) joinedText = takeAmountReply(joinedText) ?? joinedText;
 
+  // Só o valor logo depois da foto do prato ("18 reais cartão", 04/12 virou Outros › Imprevistos): é o gasto dessa refeição.
+  if (Date.now() - fotoDeComidaEm < 60 * 60_000 && SO_VALOR_RE.test(joinedText)) {
+    joinedText = `${refeicaoDaHora()} ${joinedText}`;
+    fotoDeComidaEm = 0;
+  }
+
   // "sim"/"não" para o gasto alto que estava esperando confirmação.
   // Outra mensagem no meio não apaga a pergunta (17/11: o "sim" depois do almoço foi para a IA, que disse "geladeira lançada" sem lançar).
   if (pendingHighValue) {
@@ -1672,6 +1678,12 @@ const CONFIRM_YES_RE = /^(sim|s|isso|pode|pode sim|pode salvar|confirma|confirmo
 // do lançamento do print.
 const IMAGE_NOTE_WINDOW_MS = 3 * 60 * 1000;
 let imageArrivedAt = 0;
+let fotoDeComidaEm = 0; // última foto de prato (o valor que vier logo depois é o gasto dela)
+export const SO_VALOR_RE = /^\s*(?:r\$\s*)?\d+(?:[.,]\d{1,2})?\s*(?:reais|conto|contos)?\s*(?:(?:no|na|em|de|pelo|pela)\s+)?(?:cart[aã]o(?:\s+de\s+(?:cr[eé]dito|d[eé]bito))?|cr[eé]dito|pix|d[eé]bito|vr|vale|dinheiro|ticket)?\s*[.!]?\s*$/i;
+function refeicaoDaHora(): string {
+  const h = new Date(Date.now() - 3 * 3600_000).getUTCHours();
+  return h < 10 ? "café da manhã" : h < 15 ? "almoço" : h < 18 ? "lanche" : "jantar";
+}
 let imageReading = false; // a IA ainda está lendo um print sem legenda
 let imageNote: { description: string; category: string; subcategory: string; at: number } | null = null;
 
@@ -1783,6 +1795,12 @@ async function readSmartImage(base64: string, mimetype: string, caption: string)
   if (kg) {
     const r = await applyCorpoCommand(`peso ${String(kg).replace(".", ",")}`).catch(() => null);
     if (r) return notifyOwner(config, `📸 Balança: *${String(kg).replace(".", ",")} kg*.\n${r}`);
+  }
+
+  // Foto de prato/marmita sem legenda (04/12: "marmita com carne, feijão e batata" virou "não é gasto"): é refeição.
+  if (/\b(prato|marmita|refei[cç][aã]o|comida|almo[cç]o|jantar|lanche|arroz|feij[aã]o|frango|carne|salada|cuscuz|macarr[aã]o)\b/i.test(reading.summary ?? "")) {
+    fotoDeComidaEm = Date.now();
+    return notifyOwner(config, `${await comidaPorFoto(base64, mimetype, caption || refeicaoDaHora(), getProviderOpts(config))}\n_Se comprou, mande só o valor (ex.: *18 no cartão*) que eu lanço como ${refeicaoDaHora()}._`);
   }
 
   // Print que não é compra nem nota: pode ser o resumo de treino do relógio (sem legenda).

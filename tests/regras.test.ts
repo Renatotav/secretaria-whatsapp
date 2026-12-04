@@ -1003,3 +1003,9 @@ test("Média do peso parada há 2+ semanas avisa; caindo não (03/12)", async ()
   assert.equal(pesoParado([dia(5, 110), dia(1, 110)], hoje), null);
 });
 
+test("Só o valor depois da foto do prato é o gasto da refeição (04/12)", async () => {
+  const { SO_VALOR_RE } = await import("../src/lib/message-handlers");
+  for (const t of ["18 reais cartão de crédito", "18 no cartão", "R$ 18,50 pix", "25", "18 reais"]) assert.ok(SO_VALOR_RE.test(t), t);
+  for (const t of ["18 reais uber", "gastei 18 no mercado", "comi 2 ovos"]) assert.ok(!SO_VALOR_RE.test(t), t);
+});
+
