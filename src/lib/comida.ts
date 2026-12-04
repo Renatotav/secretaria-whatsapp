@@ -87,6 +87,14 @@ async function consultaAlimento(t: string): Promise<string | null> {
 export async function applyComidaCommand(text: string, opts: ProviderOptions): Promise<string | null> {
   const t = text.trim();
   if (/^\s*(?:quanto\s+(?:eu\s+)?comi|calorias)\s+(?:de\s+)?hoje\s*\??\s*$/i.test(t)) return linhaDoDia();
+  // "apaga a última comida" (04/12: pipoca contada como 900 kcal e sem jeito de desfazer pelo WhatsApp).
+  if (/^\s*(?:apaga|apague|desfaz|remove|tira)\s+(?:a\s+)?(?:[uú]ltima\s+)?(?:comida|refei[cç][aã]o)(?:\s+anotada)?\s*$/i.test(t)) {
+    const ult = await prisma.corpoLog.findFirst({ where: { kind: "comida", createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } }, orderBy: { createdAt: "desc" } });
+    if (!ult) return "🍽️ Não achei comida anotada nas últimas 24 h.";
+    await prisma.corpoLog.delete({ where: { id: ult.id } });
+    const nome = (() => { try { return String((JSON.parse(ult.note || "{}") as { texto?: string }).texto ?? ""); } catch { return ""; } })();
+    return `🗑️ Apaguei: *${nome.slice(0, 80) || "a última comida"}* (~${Math.round(ult.value ?? 0)} kcal).\n${await linhaDoDia()}`;
+  }
   if (/^\s*(?:monta|faz|sugere)\s+(?:um\s+|meu\s+|o\s+)?card[aá]pio\b|^\s*o\s+que\s+(?:eu\s+)?(?:cozinho|fa[cç]o\s+(?:pra|para)\s+comer|como)\s+hoje\s*\??\s*$|^\s*receita\s+(?:com|de)\s+/i.test(t)) return cardapio(t, opts);
   const consulta = await consultaAlimento(t);
   if (consulta) return consulta;
