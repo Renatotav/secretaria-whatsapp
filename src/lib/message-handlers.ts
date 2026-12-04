@@ -816,7 +816,14 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
     }
   }
   // "paguei o estacionamento" sem valor: pergunta quanto foi (17/11 a IA respondia que "não conseguia lançar").
+  // Mas "paguei o aluguel no pix" é a conta prevista (04/12 perguntava "quanto foi aluguel no pix?"): baixa direto.
   const semValor = gastoSemValor(joinedText);
+  const baixaConta = semValor && /\b(paguei|quitei)\b/i.test(joinedText) ? await baixaPeloNome(joinedText) : null;
+  if (baixaConta) {
+    await notifyOwner(config, baixaConta);
+    await recordExchange(config.ownerPhone, joinedText, baixaConta).catch(() => {});
+    return;
+  }
   if (semValor) {
     pendingAmount = { text: joinedText, at: Date.now() };
     const pergunta = `💬 Quanto foi *${semValor}*? Responda só o valor (ex: 25,90).`;
@@ -881,20 +888,8 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
       }
       // "Paguei o seguro scooter Sura" sem valor: é a conta prevista com esse nome, baixa direto.
       if (!(route.amount > 0) && route.financeType === "expense" && /\b(paguei|quitei|dei baixa)\b/i.test(joinedText)) {
-        const hoje = todayBRT();
-        const contas = await prisma.financeEntry.findMany({
-          where: { type: "expense", status: "pending", paymentMethod: { not: "cartão" }, date: { gte: new Date(hoje.getTime() - 45 * 86400000), lte: new Date(hoje.getTime() + 10 * 86400000) } },
-          orderBy: { date: "asc" },
-          select: { id: true, description: true, amount: true, category: true },
-        });
-        const id = contaPeloNome(joinedText, contas);
-        const conta = contas.find((c) => c.id === id);
-        if (conta) {
-          lastSaved = null;
-          await prisma.financeEntry.update({ where: { id: conta.id }, data: { status: "paid" } });
-          response = `✅ Baixa confirmada na conta pendente:\n${conta.description || conta.category} (${brl(conta.amount)})\nSe o valor foi outro, mande *na verdade foi X*.`;
-          break;
-        }
+        const baixa = await baixaPeloNome(joinedText);
+        if (baixa) { response = baixa; break; }
       }
       // Sem valor ("gastei com uber"): não grava, pergunta e espera a resposta.
       if (!(route.amount > 0)) {
@@ -1975,6 +1970,21 @@ async function applyDateFixReply(text: string, config: AgentConfig): Promise<str
   const entry = await prisma.financeEntry.findUnique({ where: { id: fix.id } });
   if (!entry) return "❌ Não achei mais esse lançamento.";
   return aplicarDataCompra(entry, parseLocalDate(fix.date), config);
+}
+
+/** "Paguei o aluguel": baixa na conta prevista (não cartão, de 45 dias atrás a 10 dias à frente) com esse nome; null se não achar. */
+async function baixaPeloNome(texto: string): Promise<string | null> {
+  const hoje = todayBRT();
+  const contas = await prisma.financeEntry.findMany({
+    where: { type: "expense", status: "pending", paymentMethod: { not: "cartão" }, date: { gte: new Date(hoje.getTime() - 45 * 86400000), lte: new Date(hoje.getTime() + 10 * 86400000) } },
+    orderBy: { date: "asc" },
+    select: { id: true, description: true, amount: true, category: true },
+  });
+  const conta = contas.find((c) => c.id === contaPeloNome(texto, contas));
+  if (!conta) return null;
+  lastSaved = null;
+  await prisma.financeEntry.update({ where: { id: conta.id }, data: { status: "paid" } });
+  return `✅ Baixa confirmada na conta pendente:\n${conta.description || conta.category} (${brl(conta.amount)})\nSe o valor foi outro, mande *na verdade foi X*.`;
 }
 
 /** "paguei o estacionamento", "gastei com uber" (sem número) → "estacionamento"; null se não for. Fatura/conta têm fluxo próprio. */
