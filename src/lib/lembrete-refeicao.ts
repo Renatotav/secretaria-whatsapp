@@ -45,6 +45,13 @@ async function padraoDa(slot: (typeof SLOTS)[number], agora: Date): Promise<Padr
 export async function lembreteRefeicao(slot: (typeof SLOTS)[number], agora = new Date()): Promise<string | null> {
   if (await desligado()) return null;
   const brt = new Date(agora.getTime() - 3 * 3600_000);
+  // Almoço sem registro na hora do lanche/jantar (05/12: o "sim" do almoço, dado às 19h, caiu no cuscuz): pergunta o almoço.
+  if (slot.desdeHora >= 15) {
+    const dia = new Date(Date.UTC(brt.getUTCFullYear(), brt.getUTCMonth(), brt.getUTCDate(), 3));
+    const hoje = await prisma.corpoLog.findMany({ where: { kind: "comida", createdAt: { gte: dia } }, select: { createdAt: true, note: true } });
+    const almocou = hoje.some((c) => /"texto":"almo[cç]o/i.test(c.note ?? "") || (() => { const h = new Date(c.createdAt.getTime() - 3 * 3600_000).getUTCHours(); return h >= 11 && h < 15; })());
+    if (!almocou) slot = SLOTS[1];
+  }
   const desde = new Date(Date.UTC(brt.getUTCFullYear(), brt.getUTCMonth(), brt.getUTCDate(), slot.desdeHora + 3));
   const ja = await prisma.corpoLog.count({ where: { kind: "comida", createdAt: { gte: desde } } });
   if (ja) return null;
