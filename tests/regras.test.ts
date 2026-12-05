@@ -1035,3 +1035,9 @@ test("Fatura × app linha a linha: o que falta no app pelo valor, contando repet
   assert.equal(linhasSemPar(fatura, [{ amount: 22 }, { amount: 22 }, { amount: 49.1 }]).length, 0);
 });
 
+test("'Já paguei!' responde o lembrete das contas (05/12)", async () => {
+  const { JA_PAGUEI_RE } = await import("../src/lib/finance-reports");
+  for (const t of ["Ja paguei!", "já paguei", "paguei", "tá pago"]) assert.ok(JA_PAGUEI_RE.test(t), t);
+  for (const t of ["paguei o aluguel", "paguei 50 no uber"]) assert.ok(!JA_PAGUEI_RE.test(t), t);
+});
+

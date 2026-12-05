@@ -592,6 +592,24 @@ export async function buildBudgetResponse(): Promise<string> {
  * mode "reminder" (lembrete das 9h): só vencidas e as que vencem em até 3
  * dias — devolve "" se não houver nada, para não mandar mensagem à toa.
  */
+const LEMBRETE_CONTAS = "contas:lembrete";
+export const JA_PAGUEI_RE = /^\s*(?:j[aá]\s+)?(?:paguei|pago|t[aá]\s+pago|foi\s+pago)\s*(?:sim|j[aá])?\s*[.!]*\s*$/i;
+
+/** "Já paguei!" até 12 h depois do lembrete das 9h: uma conta só → baixa; várias → pergunta qual. */
+export async function applyJaPagueiLembrete(text: string): Promise<string | null> {
+  if (!JA_PAGUEI_RE.test(text)) return null;
+  const r = await prisma.flowState.findUnique({ where: { key: LEMBRETE_CONTAS } });
+  const v = r?.value as { at: number; ids: string[] } | undefined;
+  if (!v || Date.now() - v.at > 12 * 3600_000) return null;
+  const contas = await prisma.financeEntry.findMany({ where: { id: { in: v.ids }, status: "pending" }, orderBy: { date: "asc" } });
+  if (!contas.length) return null;
+  const nome = (e: (typeof contas)[number]) => e.description.replace(/\s*\((previsto|recorrente)\)/gi, "").trim() || e.subcategory || e.category;
+  if (contas.length > 1) return `Qual você pagou?\n${contas.map((e) => `• ${nome(e)} — ${brl(e.amount)}`).join("\n")}\nMande *paguei ${nome(contas[0]).toLowerCase()}* (ou o nome da outra).`;
+  await prisma.financeEntry.update({ where: { id: contas[0].id }, data: { status: "paid" } });
+  await prisma.flowState.deleteMany({ where: { key: LEMBRETE_CONTAS } });
+  return `✅ Baixa confirmada: ${nome(contas[0])} (${brl(contas[0].amount)}).\nSe o valor foi outro, mande *na verdade foi X*.`;
+}
+
 export async function buildBillsDue(mode: "query" | "reminder" = "query", ref?: { y: number; m: number } | null): Promise<string> {
   const today = todayBRT();
   const startToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -647,6 +665,11 @@ export async function buildBillsDue(mode: "query" | "reminder" = "query", ref?: 
   // Exemplo com o nome de uma conta da lista (antes era sempre "o aluguel").
   const exemplo = items.find((i) => !i.label.startsWith("💳"))?.label.replace(/\s*-\s*Parcela \d+\/\d+.*$/i, "").replace(/\s*\(.*$/, "").trim().toLowerCase();
   const footer = mode === "reminder" ? `\nJá pagou? Me diga "paguei ${exemplo || "a fatura"}" que eu dou baixa.` : "";
+  // Guarda as contas do lembrete: "já paguei!" logo depois dá baixa (05/12 foi para o diário).
+  if (mode === "reminder") {
+    const value = { at: Date.now(), ids: pending.filter((e) => e.type === "expense" && e.paymentMethod !== "cartão").map((e) => e.id) };
+    await prisma.flowState.upsert({ where: { key: LEMBRETE_CONTAS }, create: { key: LEMBRETE_CONTAS, value }, update: { value } });
+  }
   return `${title}\n${items.map(line).join("\n")}\n\nTotal: ${brl(total)}${footer}`;
 }
 
