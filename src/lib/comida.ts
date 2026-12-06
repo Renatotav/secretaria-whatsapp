@@ -196,7 +196,7 @@ export async function comidaPorFoto(base64: string, mimetype: string, caption: s
   const receitas = await listarReceitas().catch(() => []);
   const recentes = [...new Set((await prisma.corpoLog.findMany({ where: { kind: "comida", createdAt: { gte: new Date(Date.now() - 14 * DIA) } }, orderBy: { createdAt: "desc" }, take: 40, select: { note: true } }))
     .map((c) => { try { return String((JSON.parse(c.note || "{}") as { texto?: string }).texto ?? ""); } catch { return ""; } })
-    .filter((t) => t && !t.startsWith("foto:")))].slice(0, 15);
+    .filter(Boolean))].slice(0, 15);
   const resp = await generateVisionResponse(
     base64,
     mimetype,
@@ -222,7 +222,8 @@ export async function comidaPorFoto(base64: string, mimetype: string, caption: s
   if (!j.itens?.length || !j.min || !j.max) return "📸 Não consegui ver bem o prato. Se quiser, escreva: *comi arroz, feijão e frango*.";
   const meio = (j.min + j.max) / 2;
   const prot = j.prot && j.prot > 0 && j.prot < 300 ? j.prot : 0;
-  await registrar(`foto: ${j.itens.map((i) => i.alimento).join(", ")}`, meio, prot, [j.min, j.max]);
+  // Com as gramas: a próxima foto do mesmo prato usa estas quantidades (06/12).
+  await registrar(`foto: ${j.itens.map((i) => `${i.alimento} ${k(i.gramas)} g`).join(", ")}${caption ? ` (${caption.slice(0, 80)})` : ""}`, meio, prot, [j.min, j.max]);
   return `📸🍽️ Vi: ${j.itens.map((i) => `${i.alimento} (~${k(i.gramas)} g)`).join(", ")}.\nEntre *${k(j.min)} e ${k(j.max)} kcal* — anotei ~${k(meio)}${prot ? ` · ~${k(prot)} g de proteína` : ""}.\n${await linhaDoDia()}\n_Por foto a conta erra bastante; escrevendo (ex.: comi 2 conchas de feijão) fica mais certo._`;
 }
 
