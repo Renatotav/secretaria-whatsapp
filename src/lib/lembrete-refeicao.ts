@@ -49,7 +49,7 @@ export async function lembreteRefeicao(slot: (typeof SLOTS)[number], agora = new
   if (slot.desdeHora >= 15) {
     const dia = new Date(Date.UTC(brt.getUTCFullYear(), brt.getUTCMonth(), brt.getUTCDate(), 3));
     const hoje = await prisma.corpoLog.findMany({ where: { kind: "comida", createdAt: { gte: dia } }, select: { createdAt: true, note: true } });
-    const almocou = hoje.some((c) => /"texto":"almo[cç]o/i.test(c.note ?? "") || (() => { const h = new Date(c.createdAt.getTime() - 3 * 3600_000).getUTCHours(); return h >= 11 && h < 15; })());
+    const almocou = hoje.some((c) => /"texto":"almo[cç]o/i.test(c.note ?? "") || (!/"texto":"caf[eé]/i.test(c.note ?? "") && (() => { const h = new Date(c.createdAt.getTime() - 3 * 3600_000).getUTCHours(); return h >= 11 && h < 15; })()));
     if (!almocou) slot = SLOTS[1];
   }
   const desde = new Date(Date.UTC(brt.getUTCFullYear(), brt.getUTCMonth(), brt.getUTCDate(), slot.desdeHora + 3));
