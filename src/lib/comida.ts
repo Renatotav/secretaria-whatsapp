@@ -191,13 +191,34 @@ async function registrarDiaInteiro(t: string, opts: ProviderOptions): Promise<st
 
 /** Foto do prato com legenda "comi isso": faixa de calorias (foto erra muito). */
 export async function comidaPorFoto(base64: string, mimetype: string, caption: string, opts: ProviderOptions): Promise<string> {
+  // As refeições dele se repetem (06/12: "use os dados anteriores que não tiver na foto"): a foto é comparada com as
+  // receitas salvas e as refeições recentes; receita reconhecida usa os números dela, o resto usa as quantidades de antes.
+  const receitas = await listarReceitas().catch(() => []);
+  const recentes = [...new Set((await prisma.corpoLog.findMany({ where: { kind: "comida", createdAt: { gte: new Date(Date.now() - 14 * DIA) } }, orderBy: { createdAt: "desc" }, take: 40, select: { note: true } }))
+    .map((c) => { try { return String((JSON.parse(c.note || "{}") as { texto?: string }).texto ?? ""); } catch { return ""; } })
+    .filter((t) => t && !t.startsWith("foto:")))].slice(0, 15);
   const resp = await generateVisionResponse(
     base64,
     mimetype,
-    `Foto de um prato de comida. Liste os alimentos visíveis e estime as gramas de cada um, e diga uma faixa de calorias do prato inteiro (mínimo e máximo realistas). Legenda dele: "${caption}". Estime também a proteína do prato em gramas. Responda só JSON: {"itens":[{"alimento":"arroz branco","gramas":150}],"min":500,"max":800,"prot":35}`,
+    `Foto de um prato de comida. Legenda dele: "${caption}".\n` +
+      (receitas.length ? `Receitas que ele faz sempre (nome: ingredientes): ${receitas.map((r) => `${r.nome}: ${r.ingredientes.map((i) => i.texto).join(", ")}`).join(" | ")}.\n` : "") +
+      (recentes.length ? `Refeições recentes dele (as quantidades costumam se repetir): ${recentes.join(" | ")}.\n` : "") +
+      `Se o prato for uma das receitas (mesmo que algum ingrediente não apareça na foto, como aveia por baixo da fruta), responda "receita" com o nome exato e, em "extras", só o que está a mais além da receita. Senão, liste os alimentos com as gramas, usando as quantidades das refeições recentes quando for o mesmo prato. Diga uma faixa de calorias (do prato inteiro, ou só dos extras se houver receita) e a proteína. Responda só JSON: {"receita":null,"extras":[],"itens":[{"alimento":"arroz branco","gramas":150}],"min":500,"max":800,"prot":35}`,
     opts,
   );
-  const j = JSON.parse(resp.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { itens?: { alimento: string; gramas: number }[]; min?: number; max?: number; prot?: number };
+  const j = JSON.parse(resp.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { receita?: string | null; extras?: { alimento: string; gramas: number }[]; itens?: { alimento: string; gramas: number }[]; min?: number; max?: number; prot?: number };
+  const rec = j.receita ? receitas.find((r) => r.nome.toLowerCase() === String(j.receita).toLowerCase()) : undefined;
+  if (rec) {
+    await comiReceita(rec);
+    const extras = j.extras ?? [];
+    let txt = `📸🍳 Reconheci a sua receita: *${rec.nome}* · ~${k(rec.porcao.kcal)} kcal · ${k(rec.porcao.proteina)} g de proteína.`;
+    if (extras.length && j.min && j.max) {
+      const meio = (j.min + j.max) / 2, p = j.prot && j.prot > 0 && j.prot < 200 ? j.prot : 0;
+      await registrar(`foto: ${extras.map((i) => i.alimento).join(", ")} (junto com ${rec.nome})`, meio, p, [j.min, j.max]);
+      txt += `\n➕ A mais: ${extras.map((i) => `${i.alimento} (~${k(i.gramas)} g)`).join(", ")} · ~${k(meio)} kcal.`;
+    }
+    return `${txt}\n${await linhaDoDia()}`;
+  }
   if (!j.itens?.length || !j.min || !j.max) return "📸 Não consegui ver bem o prato. Se quiser, escreva: *comi arroz, feijão e frango*.";
   const meio = (j.min + j.max) / 2;
   const prot = j.prot && j.prot > 0 && j.prot < 300 ? j.prot : 0;
