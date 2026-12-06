@@ -53,7 +53,9 @@ export async function lembreteRefeicao(slot: (typeof SLOTS)[number], agora = new
     if (!almocou) slot = SLOTS[1];
   }
   const desde = new Date(Date.UTC(brt.getUTCFullYear(), brt.getUTCMonth(), brt.getUTCDate(), slot.desdeHora + 3));
-  const ja = await prisma.corpoLog.count({ where: { kind: "comida", createdAt: { gte: desde } } });
+  // Café anotado tarde (06/12: corrigido às 12h30) não conta como almoço.
+  const depois = await prisma.corpoLog.findMany({ where: { kind: "comida", createdAt: { gte: desde } }, select: { note: true } });
+  const ja = depois.filter((c) => !(slot.desdeHora >= 11 && /"texto":"caf[eé]/i.test(c.note ?? ""))).length;
   if (ja) return null;
   const p = await padraoDa(slot, agora);
   if (p) {
