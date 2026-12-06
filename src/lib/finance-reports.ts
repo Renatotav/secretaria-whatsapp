@@ -550,9 +550,13 @@ export async function monthForecastLine(year: number, monthIndex: number): Promi
   const agoraR = reserve ? await reserveNow(reserve) : null;
   const hojeBrt = new Date(Date.now() - 3 * 3600_000);
   const mesAtual = hojeBrt.getUTCFullYear() === year && hojeBrt.getUTCMonth() === monthIndex;
+  // Mês ainda positivo na conta (salário entrou, faturas não saíram): nada saiu da Reserva ainda (05/12 mostrava
+  // "já saiu da Reserva (agora R$ 6.761)", a Reserva somada ao salário).
   const fromReserve = reserve
     ? mesAtual
-      ? ` → já saiu da ${reserve.name} (agora ${brl(agoraR?.agora ?? reserve.currentAmount)})`
+      ? (agoraR?.mes ?? 0) >= 0
+        ? ` → vai sair da ${reserve.name} (hoje ${brl(reserve.currentAmount)} guardados)`
+        : ` → já saiu da ${reserve.name} (agora ${brl(agoraR?.agora ?? reserve.currentAmount)})`
       : ` → sai da ${reserve.name} no dia 1º (agora ${brl(agoraR?.agora ?? reserve.currentAmount)})`
     : "";
   // Tudo (ou quase) já pago: não é "falta pagar", é o mês que já fechou no vermelho.
