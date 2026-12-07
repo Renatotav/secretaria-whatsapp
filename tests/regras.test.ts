@@ -1061,3 +1061,12 @@ test("Peso dito do jeito dele vira peso, não diário (07/12)", async () => {
   for (const t of ["estou com fome", "peso da mochila"]) assert.ok(!PESO_RE.test(t), t);
 });
 
+test("Comida, peso ou dinheiro nunca vão para o diário sem perguntar (07/12)", async () => {
+  const { pareceRegistro, tipoDaDuvida } = await import("../src/lib/message-handlers");
+  for (const t of ["Mas nao comi a banana", "Meu peso atual é 110 kg", "Café da manhã: pão e ovo", "paguei 30 de uber"]) assert.ok(pareceRegistro(t), t);
+  for (const t of ["dia cansativo no trabalho", "3 cansado", "posso comer pizza hoje?", "quanto gastei de pix"]) assert.ok(!pareceRegistro(t), t);
+  assert.equal(tipoDaDuvida("1"), "comida");
+  assert.equal(tipoDaDuvida("diário"), "diario");
+  assert.equal(tipoDaDuvida("sim"), null);
+});
+

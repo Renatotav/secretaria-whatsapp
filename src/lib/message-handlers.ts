@@ -625,6 +625,20 @@ async function applyPdfPassword(text: string, config: AgentConfig): Promise<bool
 // Gasto alto (≥ R$ 500 no total) digitado: espera "sim" antes de gravar —
 // protege de erro de digitação ("2500" em vez de "250").
 let pendingHighValue: { text: string; at: number } | null = null;
+let pendingDuvida: { text: string; at: number } | null = null;
+/** Mensagem curta que fala de comida, peso ou dinheiro: nunca vai para o diário sem perguntar. */
+export function pareceRegistro(t: string): boolean {
+  if (t.length > 160 || /\?\s*$/.test(t) || /^\s*(quanto|como|posso|qual|o que|quando|onde|por ?qu[eê]|me (diz|fala))\b/i.test(t)) return false; // pergunta é conversa
+  return /\b(comi|almo[cç]o|almocei|jantar|jantei|caf[eé] da manh[aã]|lanche|lanchei|arroz|feij[aã]o|frango|carne|ovos?|banana|ma[cç][aã]|mingau|mingal|cuscuz|p[aã]o|queijo|whey|pizza|pipoca|peso|kg|quilos?|pesei|r\$|reais|pix|cart[aã]o|paguei|gastei|comprei)\b/i.test(t);
+}
+export function tipoDaDuvida(t: string): "comida" | "peso" | "gasto" | "diario" | null {
+  const x = t.trim().toLowerCase();
+  if (/^1$|^comida$/.test(x)) return "comida";
+  if (/^2$|^peso$/.test(x)) return "peso";
+  if (/^3$|^gasto$/.test(x)) return "gasto";
+  if (/^4$|^di[aá]rio$/.test(x)) return "diario";
+  return null;
+}
 let confirmedHighValueText: string | null = null;
 
 export interface SelfMessageMeta {
@@ -725,6 +739,20 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
   // Resposta com o valor que faltava ("25") completa a frase anterior.
   // (Com um print ou nota esperando resposta, o número é para eles.)
   if (!pendingImageDraft && !pendingInvoiceDraft) joinedText = takeAmountReply(joinedText) ?? joinedText;
+
+  // Resposta ao "isso é comida, peso, gasto ou diário?" (07/12): refaz o caminho com o tipo escolhido.
+  let forcarDiario = false;
+  if (pendingDuvida && Date.now() - pendingDuvida.at < 15 * 60_000) {
+    const tipo = tipoDaDuvida(joinedText);
+    if (tipo) {
+      const original = pendingDuvida.text;
+      pendingDuvida = null;
+      if (tipo === "comida") joinedText = /^\s*(comi|almocei|jantei|lanchei)\b/i.test(original) ? original : `comi ${original}`;
+      else if (tipo === "peso") joinedText = `peso ${original.match(/\d{2,3}(?:[.,]\d{1,2})?/)?.[0] ?? original}`;
+      else if (tipo === "gasto") joinedText = /^\s*(gastei|paguei|comprei)\b/i.test(original) ? original : `gastei ${original}`;
+      else { joinedText = original; forcarDiario = true; }
+    }
+  }
 
   // Só o valor logo depois da foto do prato ("18 reais cartão", 04/12 virou Outros › Imprevistos): é o gasto dessa refeição.
   if (Date.now() - fotoDeComidaEm < 60 * 60_000 && SO_VALOR_RE.test(joinedText)) {
@@ -855,8 +883,17 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
     route = { type: "diary", content: joinedText, mood: route.mood ?? "neutro", confirmation: "📔 Anotei no seu diário." };
   }
   // Resposta às perguntas do diário das 7:50 / 21:50 (até 3 h depois): vira o dia no diário.
-  const doCheckin = await respostaDoCheckin(joinedText, route.type);
+  // Fala de comida, peso ou dinheiro e ia para o diário (07/12: café, "não comi a banana", "meu peso é 110"): pergunta.
+  if (!forcarDiario && (route.type === "diary" || route.type === "chat") && pareceRegistro(joinedText)) {
+    pendingDuvida = { text: joinedText, at: Date.now() };
+    const pergunta = "🤔 Não tive certeza. Isso é:\n*1* comida · *2* peso · *3* gasto · *4* diário";
+    await notifyOwner(config, pergunta);
+    await recordExchange(config.ownerPhone, joinedText, pergunta).catch(() => {});
+    return;
+  }
+  const doCheckin = forcarDiario ? null : await respostaDoCheckin(joinedText, route.type);
   if (doCheckin) route = { type: "diary", content: doCheckin.content, mood: doCheckin.mood ?? (route.type === "diary" ? route.mood : "neutro"), confirmation: "📔 Anotei no seu diário. Obrigado por me contar 💚" };
+  if (forcarDiario && route.type !== "diary") route = { type: "diary", content: joinedText, mood: "neutro", confirmation: "📔 Anotei no seu diário." };
 
   if (!conv) {
     conv = await prisma.conversation.create({
