@@ -31,7 +31,8 @@ function diaDe(t: string): Date {
   return hoje;
 }
 
-export const PESO_RE = /^\s*(?:meu\s+)?peso\s*(?:de\s+)?(?:hoje|ontem|anteontem|dia\s+\d{1,2}(?:\/\d{1,2})?)?\s*:?\s*(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:kg|quilos?)?\s*(?:hoje|ontem|anteontem)?\s*$/i;
+// "Meu peso atual é 110 kg", "pesei 110", "tô com 110 kg" (07/12 foi para o diário).
+export const PESO_RE = /^\s*(?:(?:meu\s+)?peso\s*(?:atual\s*)?(?:de\s+)?(?:hoje|ontem|anteontem|dia\s+\d{1,2}(?:\/\d{1,2})?)?\s*(?:[ée]|est[aá]|t[aá]|deu|:)?|pesei|(?:estou|t[oô])\s+com)\s*(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:kg|quilos?)?\s*(?:hoje|ontem|anteontem|agora)?\s*[.!]?\s*$/i;
 export const META_RE = /^\s*(?:minha\s+)?meta\s+(?:de\s+)?peso\s*(?:[eé]\s+)?:?\s*(\d{2,3}(?:[.,]\d)?)\s*(?:kg|quilos?)?\s*$/i;
 export const ACADEMIA_RE = /^\s*(?:fui\s+(?:na|pra|para\s+a|[àa])\s+academia|academia(?:\s+feita|\s+ok)?|treinei|treino\s+(?:feito|ok))(?:\s+(?:hoje|ontem|anteontem|dia\s+\d{1,2}(?:\/\d{1,2})?))?\s*[.!]?\s*$/i;
 export const PERFIL_RE = /^\s*(?:meu\s+)?perfil\b/i;

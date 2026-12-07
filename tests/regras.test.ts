@@ -1055,3 +1055,9 @@ test("'Mas não comi a banana' tira o item da última refeição (07/12)", async
   assert.equal("não comi nada ainda depois do almoço".match(NAO_COMI_ITEM_RE)?.[1], "nada ainda depois do almoço");
 });
 
+test("Peso dito do jeito dele vira peso, não diário (07/12)", async () => {
+  const { PESO_RE } = await import("../src/lib/corpo");
+  for (const t of ["Meu peso atual é 110 kg", "peso 108,5", "pesei 110", "tô com 110 kg", "meu peso hoje: 109,2"]) assert.ok(PESO_RE.test(t), t);
+  for (const t of ["estou com fome", "peso da mochila"]) assert.ok(!PESO_RE.test(t), t);
+});
+
