@@ -1787,7 +1787,7 @@ async function readSmartImage(base64: string, mimetype: string, caption: string)
   }
 
   // Comprovante do cartão/VR com o rodapé da NFC-e (chave + QR): é nota; os itens vêm da SEFAZ (02/12: o cupom do VR virou só o total).
-  if (reading.kind === "nota_fiscal" || (reading.kind === "compra" && /cupom fiscal|nfc-?e|chave de acesso|sefaz/i.test(`${reading.summary ?? ""} ${caption}`))) return handleInvoiceImage(base64, mimetype, caption);
+  if (reading.kind === "nota_fiscal" || (reading.kind === "compra" && /cupom|nfc-?e|chave de acesso|sefaz|consulte pela chave/i.test(`${reading.summary ?? ""} ${caption}`))) return handleInvoiceImage(base64, mimetype, caption);
   if (reading.kind === "fatura") return handleStatementImage(base64, mimetype);
 
   // Comprovante de Pix com o valor de uma fatura em aberto (ex: o Pix para o
