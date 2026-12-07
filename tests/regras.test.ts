@@ -1041,3 +1041,10 @@ test("'Já paguei!' responde o lembrete das contas (05/12)", async () => {
   for (const t of ["paguei o aluguel", "paguei 50 no uber"]) assert.ok(!JA_PAGUEI_RE.test(t), t);
 });
 
+test("Lembrete copiado e editado vira a refeição (07/12)", async () => {
+  const { limpaCopiaDoLembrete } = await import("../src/lib/comida");
+  assert.equal(limpaCopiaDoLembrete("🍽️ *Café da manhã: foi 3 fatias de pão de forma, 2 fatias de\n  queijo coalho e 2 ovos fritos na manteiga (~599 kcal)"), "Café da manhã: 3 fatias de pão de forma, 2 fatias de queijo coalho e 2 ovos fritos na manteiga");
+  assert.equal(limpaCopiaDoLembrete("almoço: arroz e frango"), "Almoço: arroz e frango");
+  assert.equal(limpaCopiaDoLembrete("hoje foi um dia bom"), "hoje foi um dia bom");
+});
+

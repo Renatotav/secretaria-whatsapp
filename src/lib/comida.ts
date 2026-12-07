@@ -83,9 +83,20 @@ async function consultaAlimento(t: string): Promise<string | null> {
   return `🔎 *${m[3]}* — em ${k(g)} g:\n${achados.map(({ a }) => `• ${a.nome}: ~${k((a.kcal * g) / 100)} kcal · ${k((a.proteina * g) / 100)} g proteína · ${k((a.carbo * g) / 100)} g carbo · ${k((a.gordura * g) / 100)} g gordura`).join("\n")}`;
 }
 
+/**
+ * Ele copia o lembrete e edita ("🍽️ *Café da manhã: foi 3 fatias de pão… (~599 kcal)", 07/12 foi para o diário):
+ * tira emoji, asteriscos, "foi o de sempre?/foi" e o "(~N kcal)", deixando "Café da manhã: 3 fatias de pão…".
+ */
+export function limpaCopiaDoLembrete(text: string): string {
+  const m = text.match(/^[\s\p{Extended_Pictographic}\uFE0F*_]*(caf[eé] da manh[aã]|almo[cç]o|lanche(?: da tarde)?|jantar)\s*:\s*\*?\s*(?:foi o de sempre\??\*?|foi)?\s*([\s\S]+)$/iu);
+  if (!m) return text;
+  const resto = m[2].replace(/\(\s*~?\s*\d[\d.]*\s*kcal\s*\)/gi, "").replace(/responda[\s\S]*$/i, "").replace(/\s+/g, " ").trim();
+  return resto.length >= 3 ? `${m[1][0].toUpperCase()}${m[1].slice(1)}: ${resto}` : text;
+}
+
 /** "comi …": calcula, guarda e responde. */
 export async function applyComidaCommand(text: string, opts: ProviderOptions): Promise<string | null> {
-  const t = text.trim();
+  const t = limpaCopiaDoLembrete(text.trim());
   if (/^\s*(?:quanto\s+(?:eu\s+)?comi|calorias)\s+(?:de\s+)?hoje\s*\??\s*$/i.test(t)) return linhaDoDia();
   // "apaga a última comida" (04/12: pipoca contada como 900 kcal e sem jeito de desfazer pelo WhatsApp).
   if (/^\s*(?:apaga|apague|desfaz|remove|tira)\s+(?:a\s+)?(?:[uú]ltima\s+)?(?:comida|refei[cç][aã]o)(?:\s+anotada)?\s*$/i.test(t)) {
