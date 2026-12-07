@@ -629,7 +629,8 @@ let pendingDuvida: { text: string; at: number } | null = null;
 /** Mensagem curta que fala de comida, peso ou dinheiro: nunca vai para o diário sem perguntar. */
 export function pareceRegistro(t: string): boolean {
   if (t.length > 160 || /\?\s*$/.test(t) || /^\s*(quanto|como|posso|qual|o que|quando|onde|por ?qu[eê]|me (diz|fala))\b/i.test(t)) return false; // pergunta é conversa
-  return /\b(comi|almo[cç]o|almocei|jantar|jantei|caf[eé] da manh[aã]|lanche|lanchei|arroz|feij[aã]o|frango|carne|ovos?|banana|ma[cç][aã]|mingau|mingal|cuscuz|p[aã]o|queijo|whey|pizza|pipoca|peso|kg|quilos?|pesei|r\$|reais|pix|cart[aã]o|paguei|gastei|comprei)\b/i.test(t);
+  // Sem \b: com acento e plural ("maçã", "bananas") o \b do JS falha.
+  return /(?<![\p{L}])(comi|almo[cç]o|almocei|jantar|jantei|caf[eé] da manh[aã]|lanches?|lanchei|arroz|feij[aã]o|frango|carnes?|ovos?|bananas?|ma[cç][aã]s?|mingau|mingal|cuscuz|p[aã]es|p[aã]o|queijos?|whey|pizzas?|pipoca|peso|kg|quilos?|pesei|reais|pix|cart[aã]o|paguei|gastei|comprei)(?![\p{L}])|r\$/iu.test(t);
 }
 export function tipoDaDuvida(t: string): "comida" | "peso" | "gasto" | "diario" | null {
   const x = t.trim().toLowerCase();
@@ -934,6 +935,12 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
         if (baixa) { response = baixa; break; }
       }
       // Sem valor ("gastei com uber"): não grava, pergunta e espera a resposta.
+      // Só comida e nada de dinheiro ("2 bananas e uma maçã", 07/12 virou "quanto foi?"): pergunta o tipo.
+      if (!(route.amount > 0) && pareceRegistro(joinedText) && !/\d+\s*(?:reais|conto)|r\$|\b(pix|cart[aã]o|paguei|gastei|comprei|d[eé]bito|vr)\b/i.test(joinedText) && !(imageReading || pendingImageDraft)) {
+        pendingDuvida = { text: joinedText, at: Date.now() };
+        response = "🤔 Não tive certeza. Isso é:\n*1* comida · *2* peso · *3* gasto · *4* diário";
+        break;
+      }
       if (!(route.amount > 0)) {
         if ((imageReading || pendingImageDraft) && Date.now() - imageArrivedAt < IMAGE_NOTE_WINDOW_MS && route.financeType !== "income") {
           imageNote = { description: route.description || "", category: route.category || "", subcategory: route.subcategory || "", at: Date.now() };

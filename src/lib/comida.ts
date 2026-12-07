@@ -172,12 +172,17 @@ const FALADO_RE = /(?:^|[,.;\n]|\be\b|\bdepois\b)\s*(?:no|na|de|pela|[àa])\s+(c
 const NOME_FALADO: Record<string, string> = { "manha": "Café da manhã", "manhã": "Café da manhã", "tarde": "Lanche da tarde", "noite": "Noite", "janta": "Jantar" };
 
 export function refeicoesDoTexto(t: string): { refeicao: string; texto: string }[] {
-  let marcas = [...t.matchAll(REFEICAO_RE)];
+  const comDoisPontos = [...t.matchAll(REFEICAO_RE)];
+  let marcas = comDoisPontos;
   // Sem "Almoço:" com dois-pontos: tenta o jeito falado, só se tem verbo de comer e nada de dinheiro.
   if (marcas.length < 2 && /\b(comi|almocei|jantei|lanchei|tomei)\b/i.test(t) && !/r\$|\breais\b|\b(paguei|gastei|pix|cart[aã]o)\b/i.test(t)) {
     marcas = [...t.matchAll(FALADO_RE)].map((m) => Object.assign(m, { 1: NOME_FALADO[m[1].toLowerCase()] ?? m[1] })) as typeof marcas;
   }
-  if (marcas.length < 2) return [];
+  // Uma refeição só, no começo da mensagem ("Almoço: arroz e frango", 07/12 caía na dúvida): também vale.
+  if (marcas.length < 2) {
+    if (comDoisPontos.length === 1 && !t.slice(0, comDoisPontos[0].index).trim()) marcas = comDoisPontos;
+    else return [];
+  }
   return marcas.map((m, i) => ({
     refeicao: m[1].replace(/\s+/g, " ").trim().replace(/^./, (c) => c.toUpperCase()),
     texto: t.slice(m.index! + m[0].length, i + 1 < marcas.length ? marcas[i + 1].index : undefined).trim().replace(/^(?:e|eu|comi)\s+/i, "").replace(/[.,;\s]+$/, "").replace(/\s+e$/i, ""),

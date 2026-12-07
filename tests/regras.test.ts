@@ -929,7 +929,9 @@ test("Comida: o dia inteiro por refeição numa mensagem (01/12)", async () => {
   assert.deepEqual(r.map((x) => x.refeicao.toLowerCase()), ["café da manha", "almoço", "lanche da tarde", "lanche às 17 horaz", "noite"]);
   assert.equal(r[1].texto, "150 arroz e 160 frango frito");
   assert.equal(r[4].texto, "receita do cuscuz");
-  assert.deepEqual(refeicoesDoTexto("almoço: arroz"), []);
+  // Desde 07/12, uma refeição só com dois-pontos no começo também vale.
+  assert.deepEqual(refeicoesDoTexto("almoço: arroz"), [{ refeicao: "Almoço", texto: "arroz" }]);
+  assert.deepEqual(refeicoesDoTexto("hoje no almoço: arroz"), []);
 });
 
 test("QR da NFC-e: imagem sem QR não vira nota (02/12)", async () => {
@@ -1063,7 +1065,7 @@ test("Peso dito do jeito dele vira peso, não diário (07/12)", async () => {
 
 test("Comida, peso ou dinheiro nunca vão para o diário sem perguntar (07/12)", async () => {
   const { pareceRegistro, tipoDaDuvida } = await import("../src/lib/message-handlers");
-  for (const t of ["Mas nao comi a banana", "Meu peso atual é 110 kg", "Café da manhã: pão e ovo", "paguei 30 de uber"]) assert.ok(pareceRegistro(t), t);
+  for (const t of ["Mas nao comi a banana", "Meu peso atual é 110 kg", "Café da manhã: pão e ovo", "paguei 30 de uber", "2 bananas e uma maçã"]) assert.ok(pareceRegistro(t), t);
   for (const t of ["dia cansativo no trabalho", "3 cansado", "posso comer pizza hoje?", "quanto gastei de pix"]) assert.ok(!pareceRegistro(t), t);
   assert.equal(tipoDaDuvida("1"), "comida");
   assert.equal(tipoDaDuvida("diário"), "diario");
