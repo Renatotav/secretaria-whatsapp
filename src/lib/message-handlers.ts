@@ -2175,10 +2175,11 @@ async function handleInvoiceImageInner(base64: string, mimetype: string, caption
   chaveQr ??= await chaveDoQr(base64);
   // Só o rodapé da nota (04/12: QR em papel térmico que o leitor não pega, sem itens nem total na foto):
   // a IA lê a chave impressa e o dígito verificador confere; com ela, a SEFAZ dá a nota inteira.
-  if (!invoice && !chaveQr) {
+  // Também quando a leitura achou só o total, sem itens (07/12: VR de R$ 129,10) e sem chave válida.
+  if (!chaveQr && (!invoice || !invoice.items.length) && !validNfeKey(invoice?.accessKey ?? "")) {
     const lida = await generateVisionResponse(base64, mimetype, "Copie a chave de acesso da NFC-e impressa nesta foto (44 dígitos, perto de 'Consulte pela Chave de Acesso'). Responda só os 44 dígitos, sem espaços. Se não houver, responda NADA.", providerOpts).catch(() => "");
     chaveQr = validNfeKey(lida.replace(/\D/g, ""));
-    if (chaveQr) invoice = { total: 0, items: [], category: "Alimentação", subcategory: "Supermercado", accessKey: chaveQr } as unknown as InvoiceEntry;
+    if (chaveQr && !invoice) invoice = { total: 0, items: [], category: "Alimentação", subcategory: "Supermercado", accessKey: chaveQr } as unknown as InvoiceEntry;
   }
   if (invoice && chaveQr) invoice.accessKey = chaveQr;
   if (invoice?.accessKey) {
