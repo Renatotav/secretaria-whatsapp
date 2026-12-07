@@ -94,9 +94,26 @@ export function limpaCopiaDoLembrete(text: string): string {
   return resto.length >= 3 ? `${m[1][0].toUpperCase()}${m[1].slice(1)}: ${resto}` : text;
 }
 
+export const NAO_COMI_ITEM_RE = /^\s*(?:mas\s+|s[oó]\s+que\s+)?(?:n[aã]o\s+comi|sem|tira(?:r)?)\s+(?:o|a|os|as|um|uma)?\s*(\S[^.!?\n]{1,40}?)\s*[.!]?\s*$/i;
+
 /** "comi …": calcula, guarda e responde. */
 export async function applyComidaCommand(text: string, opts: ProviderOptions): Promise<string | null> {
   const t = limpaCopiaDoLembrete(text.trim());
+  // "Mas não comi a banana" logo depois de anotar (07/12 foi para o diário): tira o item da última refeição.
+  const tira = t.match(NAO_COMI_ITEM_RE);
+  if (tira && !/^nada\b/i.test(tira[1])) {
+    const ult = await prisma.corpoLog.findFirst({ where: { kind: "comida", createdAt: { gte: new Date(Date.now() - 30 * 60_000) } }, orderBy: { createdAt: "desc" } });
+    if (ult) {
+      const item = tira[1].trim();
+      const e = await estimar(item, opts);
+      if (e) {
+        const n = (() => { try { return JSON.parse(ult.note || "{}") as { texto?: string; prot?: number }; } catch { return {}; } })();
+        const kcal = Math.max(0, (ult.value ?? 0) - e.kcal), prot = Math.max(0, (n.prot ?? 0) - e.prot);
+        await prisma.corpoLog.update({ where: { id: ult.id }, data: { value: kcal, note: JSON.stringify({ ...n, texto: `${n.texto ?? ""} (sem ${item})`.slice(0, 200), prot: Math.round(prot) }) } });
+        return `✏️ Tirei *${item}* (~${k(e.kcal)} kcal) da última refeição: agora ~${k(kcal)} kcal · ${k(prot)} g de proteína.\n${await linhaDoDia()}`;
+      }
+    }
+  }
   if (/^\s*(?:quanto\s+(?:eu\s+)?comi|calorias)\s+(?:de\s+)?hoje\s*\??\s*$/i.test(t)) return linhaDoDia();
   // "apaga a última comida" (04/12: pipoca contada como 900 kcal e sem jeito de desfazer pelo WhatsApp).
   if (/^\s*(?:apaga|apague|desfaz|remove|tira)\s+(?:a\s+)?(?:[uú]ltima\s+)?(?:comida|refei[cç][aã]o)(?:\s+anotada)?\s*$/i.test(t)) {

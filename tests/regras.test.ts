@@ -1048,3 +1048,10 @@ test("Lembrete copiado e editado vira a refeição (07/12)", async () => {
   assert.equal(limpaCopiaDoLembrete("hoje foi um dia bom"), "hoje foi um dia bom");
 });
 
+test("'Mas não comi a banana' tira o item da última refeição (07/12)", async () => {
+  const { NAO_COMI_ITEM_RE } = await import("../src/lib/comida");
+  assert.equal("Mas nao comi a banana".match(NAO_COMI_ITEM_RE)?.[1], "banana");
+  assert.equal("sem o arroz".match(NAO_COMI_ITEM_RE)?.[1], "arroz");
+  assert.equal("não comi nada ainda depois do almoço".match(NAO_COMI_ITEM_RE)?.[1], "nada ainda depois do almoço");
+});
+
