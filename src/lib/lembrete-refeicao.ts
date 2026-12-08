@@ -51,7 +51,10 @@ export async function lembreteRefeicao(slot: (typeof SLOTS)[number], agora = new
     const dia = new Date(Date.UTC(brt.getUTCFullYear(), brt.getUTCMonth(), brt.getUTCDate(), 3));
     const hoje = await prisma.corpoLog.findMany({ where: { kind: "comida", createdAt: { gte: dia } }, select: { createdAt: true, note: true } });
     const almocou = hoje.some((c) => /"texto":"almo[cç]o/i.test(c.note ?? "") || (!/"texto":"caf[eé]/i.test(c.note ?? "") && (() => { const h = new Date(c.createdAt.getTime() - 3 * 3600_000).getUTCHours(); return h >= 11 && h < 15; })()));
-    if (!almocou) slot = SLOTS[1];
+    // Só uma vez por dia (08/12: perguntou o almoço às 13h40, 17h40 e 20h40 sem resposta).
+    const hojeKey = brt.toISOString().slice(0, 10);
+    const ja = await prisma.flowState.findUnique({ where: { key: "refeicao:almoco-perguntado" } });
+    if (!almocou && (ja?.value as { dia?: string } | null)?.dia !== hojeKey) slot = SLOTS[1];
   }
   const desde = new Date(Date.UTC(brt.getUTCFullYear(), brt.getUTCMonth(), brt.getUTCDate(), slot.desdeHora + 3));
   // Café anotado tarde (06/12: corrigido às 12h30) não conta como almoço.
@@ -63,6 +66,10 @@ export async function lembreteRefeicao(slot: (typeof SLOTS)[number], agora = new
     const value = { at: agora.getTime(), padrao: p };
     await prisma.flowState.upsert({ where: { key: PEND }, create: { key: PEND, value }, update: { value } });
     await marcaPergunta("refeicao");
+    if (slot.desdeHora === 11) {
+      const value = { dia: brt.toISOString().slice(0, 10) };
+      await prisma.flowState.upsert({ where: { key: "refeicao:almoco-perguntado" }, create: { key: "refeicao:almoco-perguntado", value }, update: { value } });
+    }
     const nome = slot.refeicao.replace(/^o\s+/, "");
     return `🍽️ *${nome[0].toUpperCase()}${nome.slice(1)}: foi o de sempre?*\n${p.texto.slice(0, 100)} (~${Math.round(p.kcal)} kcal)\nResponda *sim* ou *não*. Se não, mande só o que foi diferente.\n_Para não receber: *para de lembrar refeição*._`;
   }
