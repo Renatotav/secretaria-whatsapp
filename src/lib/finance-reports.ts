@@ -4,6 +4,7 @@
 // Saiu de message-handlers.ts (28/10/2026) — sem estado de conversa.
 
 import { prisma } from "./prisma";
+import { marcaPergunta } from "./pergunta-aberta";
 import { generateResponse, type ProviderOptions } from "./openai";
 import { type PersonalQueryIntent } from "./personal-router";
 import { todayBRT, creditCardBillDate } from "./dates";
@@ -673,6 +674,7 @@ export async function buildBillsDue(mode: "query" | "reminder" = "query", ref?: 
   if (mode === "reminder") {
     const value = { at: Date.now(), ids: pending.filter((e) => e.type === "expense" && e.paymentMethod !== "cartão").map((e) => e.id) };
     await prisma.flowState.upsert({ where: { key: LEMBRETE_CONTAS }, create: { key: LEMBRETE_CONTAS, value }, update: { value } });
+    if (value.ids.length) await marcaPergunta("contas");
   }
   return `${title}\n${items.map(line).join("\n")}\n\nTotal: ${brl(total)}${footer}`;
 }

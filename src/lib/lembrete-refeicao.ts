@@ -4,6 +4,7 @@
 
 import { prisma } from "./prisma";
 import { registrar } from "./comida";
+import { marcaPergunta } from "./pergunta-aberta";
 
 const KEY = "lembrete:refeicao";
 /** Hora do toque (BRT) e desde quando um registro de comida conta para aquela refeição. */
@@ -61,6 +62,7 @@ export async function lembreteRefeicao(slot: (typeof SLOTS)[number], agora = new
   if (p) {
     const value = { at: agora.getTime(), padrao: p };
     await prisma.flowState.upsert({ where: { key: PEND }, create: { key: PEND, value }, update: { value } });
+    await marcaPergunta("refeicao");
     const nome = slot.refeicao.replace(/^o\s+/, "");
     return `🍽️ *${nome[0].toUpperCase()}${nome.slice(1)}: foi o de sempre?*\n${p.texto.slice(0, 100)} (~${Math.round(p.kcal)} kcal)\nResponda *sim* ou *não*. Se não, mande só o que foi diferente.\n_Para não receber: *para de lembrar refeição*._`;
   }

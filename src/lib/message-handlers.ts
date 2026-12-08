@@ -17,6 +17,7 @@ import { dicaDaCompra } from "./dica-compra";
 import { chaveDoQr } from "./qr-nota";
 import { applyComiPadrao, applyLembreteRefeicaoCommand, oQueComeuNoLugar } from "./lembrete-refeicao";
 import { applySemanaCommand } from "./semana-gastos";
+import { ehDaUltima, marcaPergunta } from "./pergunta-aberta";
 import { applyComidaCommand, comidaPorFoto, ehComida, treinoPorPrint } from "./comida";
 import { isBesteiraItem, normalizaCategoria, normalizeItemCategory, spreadDiscount, taxonomyPrompt } from "./finance-taxonomy";
 import type { AgentConfig } from "@prisma/client";
@@ -159,13 +160,13 @@ async function applyQuotedReply(text: string, quoted: string | undefined): Promi
   const split = looksSplit ? parseSplit(t, e.amount) : null;
   if (split && "erro" in split) return `✂️ ${split.erro}`;
   if (split) {
-    pendingSplit = { entryId: e.id, parts: split, at: Date.now(), text: t };
+    pendingSplit = { entryId: e.id, parts: split, at: Date.now(), text: t }; void marcaPergunta("correcao");
     return `✂️ Dividir "${label}" (${brl(e.amount)}) assim?\n${split.map((p) => `• ${brl(p.amount)} no ${p.label}`).join("\n")}\nResponda *sim* ou *não*.`;
   }
   if (!change) return null;
   const desc = describeChange(e, change);
   if (!desc) return `👍 "${label}" já está assim.`;
-  pendingQuotedEdit = { entryId: e.id, change, at: Date.now(), text: t };
+  pendingQuotedEdit = { entryId: e.id, change, at: Date.now(), text: t }; void marcaPergunta("correcao");
   const parcela = /Parcela \d+\/\d+/.test(e.description) ? "\n(Só esta parcela muda.)" : "";
   return `✏️ Em "${label}" (${brl(e.amount)}, ${formatFullDate(e.purchaseDate ?? e.date)}): ${desc}.${parcela}\nConfirma? Responda *sim* ou *não*.`;
 }
@@ -185,7 +186,7 @@ async function applyDeleteByText(text: string): Promise<string | null> {
     orderBy: { createdAt: "desc" },
   });
   if (!e) return `🤔 Não achei lançamento de ${brl(amount)}${name ? ` com "${name}"` : ""}.`;
-  pendingQuotedEdit = { entryId: e.id, change: { remove: true }, at: Date.now(), text };
+  pendingQuotedEdit = { entryId: e.id, change: { remove: true }, at: Date.now(), text }; void marcaPergunta("correcao");
   return `🗑️ Apagar "${e.description || e.category}" (${brl(e.amount)}, compra ${formatFullDate(e.purchaseDate ?? e.date)}, lançado ${fmtBRT(e.createdAt, true)})?\nResponda *sim* ou *não*.`;
 }
 
@@ -217,7 +218,7 @@ async function applyEditByText(text: string): Promise<string | null> {
   if (!e) return null;
   const desc = describeChange(e, change);
   if (!desc) return null;
-  pendingQuotedEdit = { entryId: e.id, change, at: Date.now(), text };
+  pendingQuotedEdit = { entryId: e.id, change, at: Date.now(), text }; void marcaPergunta("correcao");
   return `✏️ Em "${e.description || e.category}" (${brl(e.amount)}, ${formatFullDate(e.purchaseDate ?? e.date)}): ${desc}.\nConfirma? Responda *sim* ou *não*.`;
 }
 
@@ -232,7 +233,7 @@ async function applyEditByName(text: string): Promise<string | null> {
   if (!e) return null;
   const desc = describeChange(e, asked.change);
   if (!desc) return null;
-  pendingQuotedEdit = { entryId: e.id, change: asked.change, at: Date.now(), text };
+  pendingQuotedEdit = { entryId: e.id, change: asked.change, at: Date.now(), text }; void marcaPergunta("correcao");
   return `✏️ Em "${e.description || e.category}" (${brl(e.amount)}, ${formatFullDate(e.purchaseDate ?? e.date)}): ${desc}.\nConfirma? Responda *sim* ou *não*.`;
 }
 
@@ -673,6 +674,7 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
     const [first, ...rest] = joinedText.trim().split(/\n+/);
     const t = first.trim();
     const next = rest.join("\n").trim();
+    if ((CONFIRM_YES_RE.test(t) || CONFIRM_NO_RE.test(t)) && !(await ehDaUltima("correcao"))) continue;
     if (CONFIRM_YES_RE.test(t)) {
       if (kind === "edit") pendingQuotedEdit = null; else pendingSplit = null;
       // O histórico guarda a frase da correção, não o "sim" (é ela que vira regra depois).
@@ -739,11 +741,11 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
 
   // Resposta com o valor que faltava ("25") completa a frase anterior.
   // (Com um print ou nota esperando resposta, o número é para eles.)
-  if (!pendingImageDraft && !pendingInvoiceDraft) joinedText = takeAmountReply(joinedText) ?? joinedText;
+  if (!pendingImageDraft && !pendingInvoiceDraft && await ehDaUltima("valor")) joinedText = takeAmountReply(joinedText) ?? joinedText;
 
   // Resposta ao "isso é comida, peso, gasto ou diário?" (07/12): refaz o caminho com o tipo escolhido.
   let forcarDiario = false;
-  if (pendingDuvida && Date.now() - pendingDuvida.at < 15 * 60_000) {
+  if (pendingDuvida && Date.now() - pendingDuvida.at < 15 * 60_000 && await ehDaUltima("duvida")) {
     const tipo = tipoDaDuvida(joinedText);
     if (tipo) {
       const original = pendingDuvida.text;
@@ -763,7 +765,7 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
 
   // "sim"/"não" para o gasto alto que estava esperando confirmação.
   // Outra mensagem no meio não apaga a pergunta (17/11: o "sim" depois do almoço foi para a IA, que disse "geladeira lançada" sem lançar).
-  if (pendingHighValue) {
+  if (pendingHighValue && await ehDaUltima("gastoAlto")) {
     const pending = pendingHighValue;
     if (Date.now() - pending.at >= 30 * 60 * 1000) pendingHighValue = null;
     else if (CONFIRM_YES_RE.test(joinedText.trim())) {
@@ -797,7 +799,7 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
   const noLugar = await oQueComeuNoLugar(joinedText).catch(() => null);
   if (noLugar) joinedText = noLugar;
   // Print/nota/gasto alto esperando "sim": o "sim" é dele, não do lembrete de refeição (07/12: salvou cuscuz no lugar da compra do VR).
-  const workReply = (await attachPendingWorkChat(joinedText)) ?? (await applyCheckinSkip(joinedText)) ?? (await applyAcessoPersonalCommand(joinedText)) ?? (await applyLembreteRefeicaoCommand(joinedText)) ?? (pendingImageDraft || pendingInvoiceDraft || pendingHighValue ? null : await applyComiPadrao(joinedText)) ?? (await applySemanaCommand(joinedText)) ?? (await applyJaPagueiLembrete(joinedText)) ?? (await applyWorkCommand(joinedText)) ?? (await applyAlertRuleCommand(joinedText)) ?? (await applyMcpCommand(joinedText)) ?? (await applyScooterCommand(joinedText)) ?? (await applyCorpoCommand(joinedText)) ?? (await applyStravaCommand(joinedText)) ?? (await applyCardapioCommand(joinedText, getProviderOpts(config))) ?? (await applyReceitaCommand(joinedText, getProviderOpts(config))) ?? (await applyComidaCommand(joinedText, getProviderOpts(config))) ?? (await applyAlexaCommand(joinedText)) ?? (await applyCreditCommand(joinedText)) ?? (await applySpentDayCommand(joinedText)) ?? (await applyAttentionCommand(joinedText)) ?? (await applyExplainLimitCommand(joinedText)) ?? (await applyQuickReportCommand(joinedText, getProviderOpts(config))) ?? (await applyHistoryCommand(joinedText)) ?? (await (await import("./health")).applyHealthCommand(joinedText, config)) ?? (await applyAiLabCommand(joinedText, (t) => notifyOwner(config, t))) ?? (await applyExtrasCommand(joinedText)) ?? (await applyUsageCommand(joinedText)) ?? (await applyOutlookCommand(joinedText)) ?? (await applyAirconCommand(joinedText)) ?? (await applySaidasCommand(joinedText));
+  const workReply = (await attachPendingWorkChat(joinedText)) ?? (await applyCheckinSkip(joinedText)) ?? (await applyAcessoPersonalCommand(joinedText)) ?? (await applyLembreteRefeicaoCommand(joinedText)) ?? (!(await ehDaUltima("refeicao")) ? null : await applyComiPadrao(joinedText)) ?? (await applySemanaCommand(joinedText)) ?? (!(await ehDaUltima("contas")) ? null : await applyJaPagueiLembrete(joinedText)) ?? (await applyWorkCommand(joinedText)) ?? (await applyAlertRuleCommand(joinedText)) ?? (await applyMcpCommand(joinedText)) ?? (await applyScooterCommand(joinedText)) ?? (await applyCorpoCommand(joinedText)) ?? (await applyStravaCommand(joinedText)) ?? (await applyCardapioCommand(joinedText, getProviderOpts(config))) ?? (await applyReceitaCommand(joinedText, getProviderOpts(config))) ?? (await applyComidaCommand(joinedText, getProviderOpts(config))) ?? (await applyAlexaCommand(joinedText)) ?? (await applyCreditCommand(joinedText)) ?? (await applySpentDayCommand(joinedText)) ?? (await applyAttentionCommand(joinedText)) ?? (await applyExplainLimitCommand(joinedText)) ?? (await applyQuickReportCommand(joinedText, getProviderOpts(config))) ?? (await applyHistoryCommand(joinedText)) ?? (await (await import("./health")).applyHealthCommand(joinedText, config)) ?? (await applyAiLabCommand(joinedText, (t) => notifyOwner(config, t))) ?? (await applyExtrasCommand(joinedText)) ?? (await applyUsageCommand(joinedText)) ?? (await applyOutlookCommand(joinedText)) ?? (await applyAirconCommand(joinedText)) ?? (await applySaidasCommand(joinedText));
   if (workReply) {
     await notifyOwner(config, workReply);
     return;
@@ -859,7 +861,7 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
     return;
   }
   if (semValor) {
-    pendingAmount = { text: joinedText, at: Date.now() };
+    pendingAmount = { text: joinedText, at: Date.now() }; void marcaPergunta("valor");
     const pergunta = `💬 Quanto foi *${semValor}*? Responda só o valor (ex: 25,90).`;
     await notifyOwner(config, pergunta);
     await recordExchange(config.ownerPhone, joinedText, pergunta).catch(() => {});
@@ -886,13 +888,13 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
   // Resposta às perguntas do diário das 7:50 / 21:50 (até 3 h depois): vira o dia no diário.
   // Fala de comida, peso ou dinheiro e ia para o diário (07/12: café, "não comi a banana", "meu peso é 110"): pergunta.
   if (!forcarDiario && (route.type === "diary" || route.type === "chat") && pareceRegistro(joinedText)) {
-    pendingDuvida = { text: joinedText, at: Date.now() };
+    pendingDuvida = { text: joinedText, at: Date.now() }; void marcaPergunta("duvida");
     const pergunta = "🤔 Não tive certeza. Isso é:\n*1* comida · *2* peso · *3* gasto · *4* diário";
     await notifyOwner(config, pergunta);
     await recordExchange(config.ownerPhone, joinedText, pergunta).catch(() => {});
     return;
   }
-  const doCheckin = forcarDiario ? null : await respostaDoCheckin(joinedText, route.type);
+  const doCheckin = forcarDiario || !(await ehDaUltima("diario")) ? null : await respostaDoCheckin(joinedText, route.type);
   if (doCheckin) route = { type: "diary", content: doCheckin.content, mood: doCheckin.mood ?? (route.type === "diary" ? route.mood : "neutro"), confirmation: "📔 Anotei no seu diário. Obrigado por me contar 💚" };
   if (forcarDiario && route.type !== "diary") route = { type: "diary", content: joinedText, mood: "neutro", confirmation: "📔 Anotei no seu diário." };
 
@@ -937,7 +939,7 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
       // Sem valor ("gastei com uber"): não grava, pergunta e espera a resposta.
       // Só comida e nada de dinheiro ("2 bananas e uma maçã", 07/12 virou "quanto foi?"): pergunta o tipo.
       if (!(route.amount > 0) && pareceRegistro(joinedText) && !/\d+\s*(?:reais|conto)|r\$|\b(pix|cart[aã]o|paguei|gastei|comprei|d[eé]bito|vr)\b/i.test(joinedText) && !(imageReading || pendingImageDraft)) {
-        pendingDuvida = { text: joinedText, at: Date.now() };
+        pendingDuvida = { text: joinedText, at: Date.now() }; void marcaPergunta("duvida"); void marcaPergunta("duvida");
         response = "🤔 Não tive certeza. Isso é:\n*1* comida · *2* peso · *3* gasto · *4* diário";
         break;
       }
@@ -961,7 +963,7 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
           }
           break;
         }
-        pendingAmount = { text: joinedText, at: Date.now() };
+        pendingAmount = { text: joinedText, at: Date.now() }; void marcaPergunta("valor"); void marcaPergunta("valor");
         response = `💬 Quanto foi ${route.description ? `*${route.description}*` : "esse gasto"}? Responda só o valor (ex: 25,90).`;
         break;
       }
@@ -974,7 +976,7 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
         confirmedHighValueText !== joinedText &&
         !/\b(paguei|quitei|recebi|caiu|entrou)\b/i.test(joinedText)
       ) {
-        pendingHighValue = { text: joinedText, at: Date.now() };
+        pendingHighValue = { text: joinedText, at: Date.now() }; void marcaPergunta("gastoAlto");
         // O print que esperava volta para a frente da fila (não some).
         if (pendingImageDraft) imageDraftQueue.unshift(pendingImageDraft);
         pendingImageDraft = null;
@@ -995,7 +997,7 @@ async function handleSelfMessageInner(joinedText: string, _meta: SelfMessageMeta
           },
         });
         if (igual) {
-          pendingHighValue = { text: joinedText, at: Date.now() };
+          pendingHighValue = { text: joinedText, at: Date.now() }; void marcaPergunta("gastoAlto"); void marcaPergunta("gastoAlto");
           response = `⚠️ Já tem um igual: *${igual.description}* ${brl(igual.amount)}, compra ${formatFullDate(igual.purchaseDate ?? igual.date)} (lançado ${fmtBRT(igual.createdAt, true)}).\nLanço outro mesmo assim? Responda *sim* ou *não*.`;
           break;
         }
@@ -1886,6 +1888,7 @@ async function offerImageDraft(d: ImageDraft, config: AgentConfig): Promise<void
   // Pendente vencido sem resposta: o próximo da fila vira o da vez (nada some calado).
   if (!ativo && imageDraftQueue.length) {
     pendingImageDraft = { ...imageDraftQueue.shift()!, at: Date.now() };
+    void marcaPergunta("compra");
     imageDraftQueue.push(d);
     await notifyOwner(config, `${await draftPrompt(pendingImageDraft, config)}\n\n📥 Ainda tinha este print esperando; o novo (${brl(d.reading.amount)}) ficou na fila.`);
     return;
@@ -1901,6 +1904,7 @@ async function offerImageDraft(d: ImageDraft, config: AgentConfig): Promise<void
     return;
   }
   pendingImageDraft = d;
+  void marcaPergunta("compra");
   await notifyOwner(config, await draftPrompt(d, config));
 }
 
@@ -1910,6 +1914,7 @@ async function nextQueuedDraft(config: AgentConfig): Promise<string> {
   if (!next) return "";
   const d: ImageDraft = { ...next, at: Date.now() };
   pendingImageDraft = d;
+  void marcaPergunta("compra");
   return `\n\n➡️ Próximo da fila:\n${await draftPrompt(d, config)}`;
 }
 
@@ -1978,7 +1983,7 @@ async function applyStopSeries(text: string): Promise<string | null> {
     orderBy: { date: "asc" },
   });
   if (!futuras.length) return `🤔 Não achei previsões futuras de "${name}". Nada mudou.`;
-  pendingSeriesStop = { ids: futuras.map((e) => e.id), name, at: Date.now() };
+  pendingSeriesStop = { ids: futuras.map((e) => e.id), name, at: Date.now() }; void marcaPergunta("serie");
   const total = futuras.reduce((s, e) => s + e.amount, 0);
   return `🔁 Achei ${futuras.length} previsões de "${futuras[0].description}" (${brl(futuras[0].amount)}), de ${formatDayMonth(futuras[0].date)} até ${formatDayMonth(futuras[futuras.length - 1].date)} — ${brl(total)} no total.\nTiro todas? Responda *sim* ou *não*. (O que já foi pago fica.)`;
 }
@@ -2096,6 +2101,8 @@ async function applyImageDraftReply(text: string, config: AgentConfig): Promise<
     await notifyOwner(config, `📸 Ainda não lancei o print de ${brl(draft.reading.amount)} (${draft.reading.description || "compra"}). Responda *sim* para lançar, *não* para descartar, ou o meio/data (ex.: *cartão 14/11*).`);
     return null;
   }
+  // Sim/não respondem a última pergunta: se depois do print veio outra (refeição, contas…), não é deste.
+  if ((CONFIRM_YES_RE.test(t) || CONFIRM_NO_RE.test(t)) && !(await ehDaUltima("compra"))) return null;
   if (CONFIRM_NO_RE.test(t)) {
     // "não" para a baixa da fatura: vira o cartão normal de gasto, perguntando de novo.
     if (draft.invoice) {
@@ -2324,7 +2331,7 @@ async function handleInvoiceImageInner(base64: string, mimetype: string, caption
     // Não grava sozinha: pergunta. O dinheiro que saiu é o total da nota; o
     // que faltou ler vira um item "Itens não lidos".
     console.log(`[invoice] conta não fechou: total ${invoice.total}, soma ${calculatedTotal.toFixed(2)} em ${invoice.items.length} itens`);
-    pendingInvoiceDraft = { invoice, caption, at: Date.now() };
+    pendingInvoiceDraft = { invoice, caption, at: Date.now() }; void marcaPergunta("nota");
     await notifyOwner(
       config,
       `⚠️ *Conta não fechou.* Li ${invoice.items.length} itens somando ${brl(calculatedTotal)}, mas o total da nota parece ser ${brl(invoice.total)} (${diff > 0 ? `diferença de ${brl(diff)} — total lido errado ou item que faltou` : `${brl(-diff)} a mais nos itens`}).\n\n` +
@@ -2380,6 +2387,7 @@ async function applyInvoiceDraftReply(text: string, config: AgentConfig): Promis
     return null;
   }
   const t = text.trim();
+  if ((CONFIRM_YES_RE.test(t) || CONFIRM_NO_RE.test(t)) && !(await ehDaUltima("nota"))) return null;
   if (CONFIRM_NO_RE.test(t)) {
     pendingInvoiceDraft = null;
     return "👍 Ok, descartei essa nota.";

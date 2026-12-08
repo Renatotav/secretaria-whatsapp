@@ -3,6 +3,7 @@
 // A resposta que chega até 3 h depois vira o dia no diário. Sem cobrança: não pergunta de novo se ele não responder.
 
 import { prisma } from "./prisma";
+import { marcaPergunta } from "./pergunta-aberta";
 
 const KEY = "diario:checkin";
 const JANELA_MS = 3 * 3600_000;
@@ -34,6 +35,7 @@ export async function perguntarDiario(tipo: "manha" | "noite", agora: Date): Pro
   const pergunta = tipo === "manha" ? "Como está seu dia começando?" : perguntaDaNoite(agora);
   const value = { tipo, pergunta, at: agora.getTime() };
   await prisma.flowState.upsert({ where: { key: KEY }, create: { key: KEY, value }, update: { value } });
+  await marcaPergunta("diario");
   return tipo === "manha"
     ? "☀️ Bom dia! Como está seu dia começando?\nUma nota de *1 a 5* e uma palavra (ex.: _3 cansado_). Se não quiser, responda *hoje não*."
     : `🌙 Como terminou seu dia? Nota de *1 a 5*.\nE hoje: _${pergunta}_\nEscreve do seu jeito, vira o dia no diário. (*hoje não* também vale.)`;
