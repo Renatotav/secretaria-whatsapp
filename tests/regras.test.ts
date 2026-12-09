@@ -1072,3 +1072,9 @@ test("Comida, peso ou dinheiro nunca vão para o diário sem perguntar (07/12)",
   assert.equal(tipoDaDuvida("sim"), null);
 });
 
+test("Salário de dezembro nos próximos meses, a qualquer hora (09/12)", async () => {
+  const { SALARIO_NOS_PROXIMOS_RE } = await import("../src/lib/finance-commands");
+  for (const t of ["usa o salário de dezembro nos próximos meses", "salário de janeiro em diante igual ao de dezembro", "coloca o salário real daqui pra frente"]) assert.ok(SALARIO_NOS_PROXIMOS_RE.test(t), t);
+  for (const t of ["recebi o salário 3428", "quanto é meu salário?", "usa nos próximos"]) assert.ok(!SALARIO_NOS_PROXIMOS_RE.test(t), t);
+});
+

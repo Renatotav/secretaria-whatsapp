@@ -211,11 +211,15 @@ export async function applyMonthResultToReserve(year: number, monthIndex: number
 }
 
 
+export const SALARIO_NOS_PROXIMOS_RE = /^(?=[\s\S]{0,90}$)(?=.*\bsal[aá]rio\b)(?=.*(?:pr[oó]ximos|em diante|daqui pra frente|pra frente)).*\b(?:usa|use|usar|troca|coloca|p[oõ]e|vale|igual|repete|mant[eé]m)\b.*$/i;
+
 /** "usa nos próximos" logo depois do check-up: troca o salário previsto dos meses seguintes pelo real. */
 export async function applySalaryReply(text: string, messages: { role: string; content: string; createdAt: Date }[] | undefined): Promise<string | null> {
-  if (!/^\s*(sim,?\s*)?(usa|use|usar|troca|pode trocar)(\s+nos?\s+pr[oó]ximos(\s+meses)?)?\s*[.!]?\s*$/i.test(text)) return null;
+  // A qualquer hora, sem depender do check-up (09/12): "usa o salário de dezembro nos próximos meses".
+  const explicito = SALARIO_NOS_PROXIMOS_RE.test(text);
+  if (!explicito && !/^\s*(sim,?\s*)?(usa|use|usar|troca|pode trocar)(\s+nos?\s+pr[oó]ximos(\s+meses)?)?\s*[.!]?\s*$/i.test(text)) return null;
   const last = messages?.find((x) => x.role === "assistant");
-  if (!last || !last.content.includes(SALARY_REPLY_MARK) || Date.now() - last.createdAt.getTime() > PAYMENT_REPLY_WINDOW_MS) return null;
+  if (!explicito && (!last || !last.content.includes(SALARY_REPLY_MARK) || Date.now() - last.createdAt.getTime() > PAYMENT_REPLY_WINDOW_MS)) return null;
   const recebido = await prisma.financeEntry.findFirst({ where: { type: "income", category: "Salário", ...SO_SALARIO, status: "paid" }, orderBy: { date: "desc" } });
   if (!recebido) return null;
   const r = await prisma.financeEntry.updateMany({
