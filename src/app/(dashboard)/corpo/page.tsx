@@ -172,7 +172,7 @@ function Painel({ d, recarregar }: { d: Dados; recarregar: () => void }) {
           <span style={muted}>{metaK == null ? (papel === "personal" ? "sem meta de calorias ainda" : "Mande o perfil para ter a meta: perfil 1,78 m 38 anos homem") : hoje <= metaK ? `sobram ~${n(metaK - hoje)} kcal` : `passou ~${n(hoje - metaK)} kcal`}{d.cardioHoje > 0 ? ` · 🏃 queimou ~${n(d.cardioHoje)} no cardio` : ""}{papel === "personal" ? "" : " · anote com: comi mingau"}</span>
         </div>
         <div className="surge" style={{ ...card, display: "grid", gap: 10, animationDelay: "160ms" }}>
-          <h2 style={{ fontSize: 15, fontWeight: 600 }}>📅 Esta semana</h2>
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>📅 Esta semana</h2>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 6 }} aria-label={`${d.academia7} dias de academia nos últimos 7`}>
             {Array.from({ length: 7 }, (_, i) => {
               const dt = new Date(new Date(d.hoje + "T12:00:00").getTime() - (6 - i) * 86_400_000);
@@ -242,7 +242,7 @@ function GraficoPeso({ pesos, meta, previsao }: { pesos: Dados["pesos"]; meta: n
     <div className="surge" style={{ ...card, animationDelay: "240ms" }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
         <div style={{ display: "grid", gap: 2 }}>
-          <h2 style={{ fontSize: 15, fontWeight: 600 }}>📈 Peso</h2>
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>📈 Peso</h2>
           <span style={{ fontSize: 13 }}>tendência <strong style={{ color: "var(--accent)", fontVariantNumeric: "tabular-nums" }}>{n(ultT, 1)} kg</strong><span style={muted}> · balança {n(pesos.at(-1)!.value, 1)} kg</span></span>
         </div>
         {meta != null && <span style={muted}>meta {n(meta, 1)} kg{previsao ? ` · ~${new Date(previsao + "T12:00:00").toLocaleDateString("pt-BR", { month: "short", year: "numeric" })}` : ""}</span>}
@@ -285,7 +285,7 @@ function GraficoSemanas({ semanas: todas }: { semanas: Semana[] }) {
   return (
     <div style={card}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 600 }}>🍔 Besteira e delivery por semana</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>🍔 Besteira e delivery por semana</h2>
         <span style={muted}>
           <span style={{ color: "var(--warning)" }}>■</span> besteira e bebida · <span style={{ color: "var(--accent)" }}>■</span> delivery
         </span>
@@ -337,7 +337,7 @@ function Comidas({ c, meta }: { c: Dados["comidas"]; meta: number | null }) {
   const dias = [...porDia.entries()].reverse();
   return (
     <div style={{ ...card, display: "grid", gap: 8 }}>
-      <h2 style={{ fontSize: 15, fontWeight: 600 }}>🍽️ O que comi</h2>
+      <h2 style={{ fontSize: 16, fontWeight: 600 }}>🍽️ O que comi</h2>
       {!dias.length && (
         <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
           {papel === "personal" ? "Ainda sem comida registrada nesta semana." : <>No WhatsApp: <em>comi arroz, feijão e frango</em> · foto do prato com a legenda <em>comi isso</em> · <em>quanto comi hoje?</em> · <em>monta meu cardápio</em> · <em>o que cozinho hoje?</em></>}
@@ -387,7 +387,7 @@ function Relogio() {
   const btn: React.CSSProperties = { padding: "8px 14px", borderRadius: 999, border: "none", background: "#fff", color: "#000", fontWeight: 600, cursor: "pointer", font: "inherit" };
   return (
     <div style={{ ...card, display: "grid", gap: 10 }}>
-      <h2 style={{ fontSize: 15, fontWeight: 600 }}>⌚ Relógio (Strava)</h2>
+      <h2 style={{ fontSize: 16, fontWeight: 600 }}>⌚ Relógio (Strava)</h2>
       {st.autorizado ? (
         <>
           <span style={{ fontSize: 14 }}>✅ Ligado{st.atleta ? ` à conta de ${st.atleta}` : ""}. Corridas, caminhadas, bike e treinos do relógio entram sozinhos (de hora em hora){st.ultimaSync ? ` · última conferida ${new Date(st.ultimaSync).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : ""}.</span>
@@ -472,7 +472,7 @@ function RegistrarPeso({ ultimo, recarregar }: { ultimo: number | null; recarreg
   return (
     <div className="surge" style={{ ...card, display: "grid", gap: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-        <h2 style={{ fontSize: 15, fontWeight: 600 }}>⚖️ Registrar peso</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>⚖️ Registrar peso</h2>
         <span style={{ fontSize: 12, color: "var(--text-muted)" }}>de manhã, em jejum</span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "56px 1fr 56px", gap: 8, alignItems: "center", width: "100%", maxWidth: 420, justifySelf: "center" }}>
@@ -507,7 +507,7 @@ function RegistrarComida({ recarregar }: { recarregar: () => void }) {
   };
   return (
     <div className="surge" style={{ ...card, display: "grid", gap: 8 }}>
-      <h2 style={{ fontSize: 15, fontWeight: 600 }}>🍽️ O que você comeu?</h2>
+      <h2 style={{ fontSize: 16, fontWeight: 600 }}>🍽️ O que você comeu?</h2>
       <textarea value={t} onChange={(e) => setT(e.target.value)} rows={3} aria-label="O que você comeu"
         placeholder={"Ex.: almoço: 200 g de arroz e 160 g de frango\nou o dia inteiro, ou uma receita: comi cuscuz"} />
       <button type="button" disabled={ocupado || t.trim().length < 3} onClick={enviar}

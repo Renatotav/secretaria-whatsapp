@@ -56,7 +56,7 @@ export function CreditCardsSection({ onPaid }: { onPaid?: () => void }) {
 
   return (
     <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: 16, marginBottom: 20 }}>
-      <h2 style={{ fontSize: 13, fontWeight: 600, marginBottom: 12 }}>💳 Faturas em aberto</h2>
+      <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12 }}>💳 Faturas em aberto</h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
         {(todas ? invoices : invoices.slice(0, 2)).map((inv) => {
           const key = `${inv.card}|${inv.dueDate}`;

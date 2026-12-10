@@ -48,7 +48,7 @@ export function CardapioVR() {
   return (
     <div className="surge" style={{ ...card, display: "grid", gap: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-        <h2 style={{ fontSize: 15, fontWeight: 600 }}>🥗 Cardápio da semana no VR</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>🥗 Cardápio da semana no VR</h2>
         {c && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>montado em {new Date(c.geradoEm).toLocaleDateString("pt-BR")}</span>}
       </div>
 

@@ -486,9 +486,9 @@ export default function FinancePage() {
         {/* Charts */}
         <div style={{ display: "grid", gap: 12, marginBottom: 12 }} className="grid-cols-1 lg:grid-cols-[1fr_1.4fr]">
           <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: 16 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <h2 style={{ fontSize: 13, fontWeight: 600 }}>Gastos por categoria — {MONTH_LABELS[Number(month.split("-")[1]) - 1]}</h2>
-              <div style={{ position: "relative", display: "flex", gap: 6, alignItems: "center" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Gastos por categoria — {MONTH_LABELS[Number(month.split("-")[1]) - 1]}</h2>
+              <div style={{ position: "relative", marginLeft: "auto", display: "flex", gap: 6, alignItems: "center" }}>
                 <PergunteGrafico aba="finance" grafico={{ titulo: `Gastos por categoria — ${MONTH_LABELS[Number(month.split("-")[1]) - 1]}`, dados: dadosCategorias }}
                   exemplos={["Qual categoria passou mais do teto?", "Onde dá para cortar?", "O que pesa mais no mês?"]} />
                 <button className="btn-ghost" style={{ fontSize: 11, padding: "2px 8px" }} onClick={() => setShowBudgetsManager(!showBudgetsManager)}>
@@ -510,7 +510,7 @@ export default function FinancePage() {
           </div>
           <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12 }}>
-              <h2 style={{ fontSize: 13, fontWeight: 600 }}>Receitas x despesas — {year}</h2>
+              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Receitas x despesas — {year}</h2>
               <PergunteGrafico aba="finance" grafico={{ titulo: `Receitas x despesas — ${year}`, dados: dadosMeses }}
                 exemplos={["Qual mês saiu mais do que entrou?", "Os gastos estão subindo?", "Qual foi o melhor mês?"]} />
             </div>
@@ -528,7 +528,7 @@ export default function FinancePage() {
 
         <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: 16, marginBottom: 20 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12 }}>
-            <h2 style={{ fontSize: 13, fontWeight: 600 }}>
+            <h2 style={{ fontSize: 16, fontWeight: 600 }}>
               {selectedType === "income" ? "Receitas acumuladas" : selectedType === "expense" ? "Despesas acumuladas" : "Fluxo de caixa acumulado"} — {year}
             </h2>
             <PergunteGrafico aba="finance" grafico={{ titulo: `Fluxo de caixa acumulado — ${year}`, dados: dadosMeses.map((m, i) => ({ ...m, saldoAcumulado: Math.round(dadosMeses.slice(0, i + 1).reduce((a, x) => a + x.receitas - x.despesas, 0) * 100) / 100 })) }}
@@ -649,7 +649,7 @@ export default function FinancePage() {
                           account: v === "ticket" ? allAccounts.find((a) => isVoucherAccount(a)) || "VR" : isVoucherAccount(f.account) ? "Principal" : f.account,
                         }))
                       }
-                      style={{ padding: "7px 12px", borderRadius: 999, fontSize: 13, border: `1px solid ${on ? "var(--accent)" : "var(--border)"}`, background: on ? "var(--accent-dim)" : "transparent", color: on ? "var(--text)" : "var(--text-muted)", fontWeight: on ? 600 : 400 }}
+                      className="pilula"
                     >
                       {t}
                     </button>
@@ -675,7 +675,7 @@ export default function FinancePage() {
                         type="button"
                         aria-pressed={on}
                         onClick={() => setForm((f) => (isCardForm ? { ...f, purchaseDate: iso, date: iso } : { ...f, date: iso }))}
-                        style={{ padding: "7px 12px", borderRadius: 999, fontSize: 13, border: `1px solid ${on ? "var(--accent)" : "var(--border)"}`, background: on ? "var(--accent-dim)" : "transparent", color: on ? "var(--text)" : "var(--text-muted)" }}
+                        className="pilula"
                       >
                         {t}
                       </button>
@@ -903,7 +903,7 @@ export default function FinancePage() {
                 role="radio"
                 aria-checked={ordem === v}
                 onClick={() => setOrdem(v)}
-                style={{ padding: "7px 12px", borderRadius: 999, fontSize: 12, border: `1px solid ${ordem === v ? "var(--accent)" : "var(--border)"}`, background: ordem === v ? "var(--accent-dim)" : "transparent", color: ordem === v ? "var(--text)" : "var(--text-muted)" }}
+                className="pilula"
               >
                 {t}
               </button>

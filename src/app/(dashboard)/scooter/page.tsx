@@ -158,7 +158,7 @@ function Painel({ d }: { d: Dados }) {
       {d.economia && (
         <div style={{ ...card, display: "grid", gap: 8 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-            <h2 style={{ fontSize: 15, fontWeight: 600 }}>💸 Quanto a scooter me economizou</h2>
+            <h2 style={{ fontSize: 16, fontWeight: 600 }}>💸 Quanto a scooter me economizou</h2>
             <span style={{ ...muted, display: "flex", gap: 8, alignItems: "center" }}>em vez de Uber
               <PergunteGrafico aba="scooter" grafico={{ titulo: "Quanto a scooter economizou em vez de Uber", dados: d.economia }}
                 exemplos={["Em quanto tempo a scooter se paga?", "Quanto economizei por mês?", "Como essa conta é feita?"]} />
@@ -187,7 +187,7 @@ function Painel({ d }: { d: Dados }) {
 
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
-          <h2 style={{ fontSize: 15, fontWeight: 600 }}>🔌 Carregamentos</h2>
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>🔌 Carregamentos</h2>
           <PergunteGrafico aba="scooter" grafico={{ titulo: "Carregamentos da scooter", dados: d.cargas }}
             exemplos={["Quanto custou cada carga?", "De quantos em quantos dias eu carrego?", "Qual carga foi a maior?"]} />
         </div>
@@ -313,7 +313,7 @@ function GraficoKm({ leituras, cargas, media }: { leituras: Leitura[]; cargas: C
   return (
     <div style={card}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 600, display: "flex", gap: 8, alignItems: "center" }}>📈 Km por dia
+        <h2 style={{ fontSize: 16, fontWeight: 600, display: "flex", gap: 8, alignItems: "center" }}>📈 Km por dia
           <PergunteGrafico aba="scooter" grafico={{ titulo: "Km por dia da scooter (com as cargas)", dados: { leituras, cargas, mediaKmDia: media } }}
             exemplos={["Em que dia rodei mais?", "Estou rodando mais ou menos que antes?", "Quando vou precisar carregar?"]} />
         </h2>

@@ -74,8 +74,8 @@ export function GoalsSection() {
 
   return (
     <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: 16, marginBottom: 20 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <h2 style={{ fontSize: 14, fontWeight: 600 }}>🎯 Metas de Economia</h2>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>🎯 Metas de Economia</h2>
         <button className="btn-ghost" style={{ fontSize: 12, padding: "4px 8px" }} onClick={() => setShowForm(!showForm)}>
           {showForm ? "Cancelar" : "+ Nova Meta"}
         </button>
@@ -120,23 +120,23 @@ export function GoalsSection() {
           const percent = Math.min((g.currentAmount / g.targetAmount) * 100, 100);
           const conquered = g.currentAmount >= g.targetAmount;
           return (
-            <div key={g.id} style={{ border: "1px solid var(--border)", borderRadius: 8, padding: 12, position: "relative" }}>
+            <div key={g.id} style={{ background: "var(--bg-hover)", borderRadius: 12, padding: 14, position: "relative" }}>
               <button onClick={() => deleteGoal(g.id)} style={{ position: "absolute", top: 4, right: 4, background: "transparent", border: "none", color: "var(--text-dim)", cursor: "pointer", fontSize: 14 }}>×</button>
-              <h3 style={{ fontSize: 13, fontWeight: 600, marginBottom: 8, color: g.color }}>{g.name}</h3>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 6, paddingRight: 36, display: "flex", alignItems: "center", gap: 8 }}><span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: g.color, flexShrink: 0 }} />{g.name}</h3>
               {conquered && (
                 <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>🏆 Conquistada!</div>
               )}
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--text-muted)", marginBottom: 4 }}>
-                <span>R$ {g.currentAmount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
-                <span>R$ {g.targetAmount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontSize: 13, color: "var(--text-muted)", marginBottom: 6 }}>
+                <span><span style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em", color: "var(--text)" }}>{brl(g.currentAmount)}</span> de {brl(g.targetAmount)}</span>
+                <span style={{ fontSize: 14, fontWeight: 500 }}>{Math.max(0, Math.floor(percent))}%</span>
               </div>
               {typeof g.mesAteAgora === "number" && (
-                <div style={{ fontSize: 11, color: "var(--text-dim)", marginBottom: 4 }}>
-                  Guardado R$ {g.guardado!.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} · este mês até agora {g.mesAteAgora < 0 ? "−" : "+"}R$ {Math.abs(g.mesAteAgora).toLocaleString("pt-BR", { minimumFractionDigits: 2 })} (conta corrente, já pago)
+                <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 8 }}>
+                  Guardado {brl(g.guardado!)} · este mês até agora {g.mesAteAgora < 0 ? "−" : "+"}{brl(Math.abs(g.mesAteAgora))} (conta corrente, já pago)
                 </div>
               )}
-              <div style={{ height: 6, background: "var(--bg-hover)", borderRadius: 4, overflow: "hidden", marginBottom: g.deadline && !conquered ? 6 : 12 }}>
-                <div className="enche" style={{ height: "100%", background: g.color, width: `${percent}%`, transition: "width 0.3s" }} />
+              <div style={{ height: 6, background: "var(--bg-selected)", borderRadius: 999, overflow: "hidden", marginBottom: g.deadline && !conquered ? 6 : 12 }}>
+                <div className="enche" style={{ height: "100%", borderRadius: 999, background: g.color, width: `${percent}%`, transition: "width 0.3s" }} />
               </div>
               {g.deadline && !conquered && (() => {
                 // Quanto guardar por mês até o prazo.
@@ -145,7 +145,7 @@ export function GoalsSection() {
                 const months = Math.max(1, (d.getFullYear() - now.getFullYear()) * 12 + d.getMonth() - now.getMonth());
                 const perMonth = (g.targetAmount - g.currentAmount) / months;
                 return (
-                  <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 10 }}>
+                  <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 10 }}>
                     💰 Guardar {brl(perMonth)}/mês até {d.toLocaleDateString("pt-BR", { month: "2-digit", year: "2-digit" })}
                   </div>
                 );

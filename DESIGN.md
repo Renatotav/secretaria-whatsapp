@@ -39,10 +39,11 @@ Tema escuro (`color-scheme: dark`). Desde 10/12/2026, inspirado na Framer: preto
 | Cartão | `--bg-card` | `#141414` |
 | Hover / selecionado | `--bg-hover` | `#1c1c1c` |
 | Cartão principal da tela (só um por tela) | `--bg-featured` | `#0f2545` azul-marinho (ideia da Stripe, 10/12) |
-| Borda | `--border` / `--border-light` | `#262626` / `#1a1a1a` |
-| Texto | `--text` / `--text-muted` / `--text-dim` | `#ffffff` / `#a3a3a3` / `#8c8c8c` (claros para ler no sol) |
+| Borda | `--border` / `--border-strong` / `--border-light` | `#262829` / branco 16% / `#1a1a1a` |
+| Pílula escolhida, botão pressionado, trilho de barra | `--bg-selected` | `#2a2a2a` |
+| Texto | `--text` / `--text-muted` / `--text-dim` | `#f4f4f6` / `#a3a3a5` / `#8c8c8c` (claros para ler no sol) |
 | Sinal (link, foco, seleção) | `--accent` (+ `-dim`, `-border`, `-hover`) | `#0099ff` — nunca fundo de botão |
-| Sucesso / aviso / perigo | `--success` / `--warning` / `--danger` | `#4ade80` / `#fb923c` / `#f87171` |
+| Sucesso / aviso / perigo | `--success` / `--warning` / `--danger` | `#0ecb81` / `#ffc533` / `#f6465d` (briefing Binance/Raycast, 10/12) |
 | Urgência | `--urgency-critical/high/normal/low` | vermelho / laranja / verde-água / cinza |
 | Chamados | `--ticket-open/resolved/escalated/pending` | laranja / verde / vermelho / lilás |
 
@@ -90,7 +91,9 @@ Use sempre os tokens; cor nova só se virar token.
 - Dinheiro `R$ 1.234,56`, data `dd/mm/aaaa`, hora `14h30` — sempre pt-BR.
 - Valor em R$ no painel sempre por `brl` (`src/lib/format.ts`) ou `formatMoney`, nunca `toLocaleString` solto:
   é o que respeita o **modo privacidade** (👁️ no Dinheiro e em ☰ Mais vira "R$ •••", desde 01/12/2026).
-- Passou do teto/salário: âmbar e texto explícito ("passou R$ X", "faltam R$ X"), não vermelho sozinho.
+- Barra de teto: verde até 80%, amarelo de 80% a 100%, vermelho acima. Sempre com o texto explícito ("passou R$ X",
+  "faltam R$ X"), nunca a cor sozinha.
+- Filtro/opção em pílula: classe `.pilula` + `aria-pressed`/`aria-checked` (a escolhida fica cinza, não azul).
 - Números alinhados com `font-variant-numeric: tabular-nums`.
 
 ## Conferência

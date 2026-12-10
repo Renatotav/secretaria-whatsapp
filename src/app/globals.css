@@ -6,12 +6,14 @@
   --bg-card: #141414;
   --bg-hover: #1c1c1c;
   --bg-featured: #0f2545; /* cartão principal da tela (azul-marinho, ideia da Stripe) */
-  --border: #262626;
+  --bg-selected: #2a2a2a; /* aba/pílula escolhida e botão pressionado */
+  --border: #262829;
+  --border-strong: rgba(255, 255, 255, 0.16);
   --border-light: #1a1a1a;
 
   /* Text */
-  --text: #ffffff;
-  --text-muted: #a3a3a3;
+  --text: #f4f4f6;
+  --text-muted: #a3a3a5;
   --text-dim: #8c8c8c;
 
   /* Accent */
@@ -21,9 +23,9 @@
   --accent-hover: #33adff;
 
   /* Status */
-  --success: #4ade80;
-  --warning: #fb923c;
-  --danger: #f87171;
+  --success: #0ecb81;
+  --warning: #ffc533;
+  --danger: #f6465d;
 
   /* Urgency */
   --urgency-critical: #F87171;
@@ -180,21 +182,21 @@ button {
   background: #e6e6e6;
 }
 button:active, .btn-primary:active, .btn-ghost:active { transform: scale(0.97); }
-.btn-secondary { display: inline-flex; align-items: center; border-radius: 999px; background: var(--bg-card); color: var(--text); text-decoration: none; font-weight: 500; }
-.btn-secondary:hover { background: var(--bg-hover); }
+.btn-secondary { display: inline-flex; align-items: center; border-radius: 999px; background: var(--bg-hover); border: 1px solid var(--border-strong); color: var(--text); text-decoration: none; font-weight: 500; }
+.btn-secondary:hover { background: var(--bg-selected); }
 .btn-ghost {
-  background: var(--bg-card);
+  background: var(--bg-hover);
   color: var(--text);
-  border: 1px solid transparent;
+  border: 1px solid var(--border-strong);
 }
 .btn-ghost:hover {
-  background: var(--bg-hover);
+  background: var(--bg-selected);
   color: var(--text);
 }
 .btn-danger {
-  background: rgba(248, 113, 113, 0.1);
+  background: rgba(246, 70, 93, 0.15);
   color: var(--danger);
-  border: 1px solid rgba(248, 113, 113, 0.2);
+  border: 1px solid transparent;
 }
 .btn-danger:hover {
   background: rgba(248, 113, 113, 0.2);
@@ -321,6 +323,11 @@ h1 { font-family: var(--font-display), var(--font-ui), sans-serif; font-size: 30
 h2, h3 { font-family: var(--font-display), var(--font-ui), sans-serif; letter-spacing: -0.03em; }
 /* Número que importa no topo da tela: letra de título, bem apertada (estilo cartaz). */
 .display { font-family: var(--font-display), var(--font-ui), sans-serif; font-weight: 600 !important; letter-spacing: -0.045em !important; }
+/* Foco do teclado: anel azul em tudo que é clicável. */
+:is(a, button, summary, [role="button"], [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Pílula de filtro/opção (briefing 10/12): a escolhida sobe um degrau de cinza; azul fica só para o foco. */
+.pilula { padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 400; white-space: nowrap; border: 1px solid var(--border); background: transparent; color: var(--text-muted); }
+.pilula[aria-pressed="true"], .pilula[aria-checked="true"] { background: var(--bg-selected); border-color: var(--border-strong); color: var(--text); font-weight: 600; }
 ::selection { background: var(--accent-dim); color: var(--text); }
 
 /* Casca do painel: no computador, barra lateral; no celular, abas embaixo (a lateral some). */

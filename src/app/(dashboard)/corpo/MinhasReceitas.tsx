@@ -36,7 +36,7 @@ export function MinhasReceitas({ aoComer }: { aoComer?: () => void }) {
   return (
     <div className="surge" style={{ ...card, display: "grid", gap: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 600 }}>🍳 Minhas receitas</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>🍳 Minhas receitas</h2>
         <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{d.receitas.length} salva(s) · números da tabela TACO</span>
       </div>
 

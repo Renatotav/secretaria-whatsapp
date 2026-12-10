@@ -24,7 +24,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      style={{ padding: "6px 12px", borderRadius: 999, fontSize: 13, whiteSpace: "nowrap", border: `1px solid ${on ? "var(--accent)" : "var(--border)"}`, background: on ? "var(--accent-dim)" : "transparent", color: on ? "var(--text)" : "var(--text-muted)", fontWeight: on ? 600 : 400 }}
+      className="pilula"
     >
       {children}
     </button>
@@ -133,7 +133,7 @@ export default function ParcelasPage() {
             {/* Compras */}
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                <h2 style={{ fontSize: 15, fontWeight: 600 }}>Compras parceladas ({filtradas.length})</h2>
+                <h2 style={{ fontSize: 16, fontWeight: 600 }}>Compras parceladas ({filtradas.length})</h2>
                 <PergunteGrafico aba="parcelas" grafico={{ titulo: "Compras parceladas", dados: filtradas }}
                   exemplos={["Qual parcela acaba primeiro?", "Qual compra ainda falta mais pagar?", "Quais acabam este ano?"]} />
               </div>
@@ -191,7 +191,7 @@ function Grafico({ meses }: { meses: Mes[] }) {
   return (
     <div style={card}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 600 }}>📉 Quanto as parcelas pesam por mês</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>📉 Quanto as parcelas pesam por mês</h2>
         <span style={{ ...muted, display: "flex", gap: 8, alignItems: "center" }}>toque num mês
           <PergunteGrafico aba="parcelas" grafico={{ titulo: "Quanto as parcelas pesam por mês", dados: meses }}
             exemplos={["Quando as parcelas começam a aliviar?", "Qual mês pesa mais?", "Quanto sobra a mais em março?"]} />
