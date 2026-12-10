@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAuthenticated } from "@/lib/auth";
 import { withErrorHandling } from "@/lib/api-handler";
+import { assinaturasAtivas } from "@/lib/assinaturas";
 
 /**
  * Aba Parcelas (pedido dele, 22/10/2026): cada compra parcelada (nome, parcela
@@ -68,5 +69,10 @@ export const GET = withErrorHandling(async (request: Request) => {
   }
   // Sem os meses do começo que já estão pagos (ex.: outubro), o gráfico começa na próxima fatura.
   while (meses.length && meses[0].total === 0) meses.shift();
-  return NextResponse.json({ series: lista, meses });
+  // Assinaturas e contas fixas: o que ainda vai cobrar + o último valor pago (3 meses atrás em diante).
+  const fixas = await prisma.financeEntry.findMany({
+    where: { type: "expense", account: { notIn: ["VR", "Vale antigo"] }, NOT: { description: { contains: "Parcela " } }, date: { gte: new Date(hoje.getUTCFullYear(), hoje.getUTCMonth() - 2, 1) } },
+    select: { description: true, amount: true, date: true, status: true, category: true, subcategory: true },
+  });
+  return NextResponse.json({ series: lista, meses, assinaturas: assinaturasAtivas(fixas) });
 });

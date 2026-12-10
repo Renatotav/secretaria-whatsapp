@@ -1078,3 +1078,19 @@ test("Salário de dezembro nos próximos meses, a qualquer hora (09/12)", async 
   for (const t of ["recebi o salário 3428", "quanto é meu salário?", "usa nos próximos"]) assert.ok(!SALARIO_NOS_PROXIMOS_RE.test(t), t);
 });
 
+
+test("Assinaturas na aba Parcelas: soma o IOF, ignora parcelada e o que não vai cobrar mais (10/12)", async () => {
+  const { assinaturasAtivas } = await import("../src/lib/assinaturas");
+  const l = (description: string, category: string, amount: number, mes: number, status = "pending") => ({ description, category, subcategory: "", amount, date: new Date(2027, mes, 10), status });
+  const r = assinaturasAtivas([
+    l("CLAUDE", "Assinaturas", 116, 0, "paid"), l("CLAUDE", "Impostos e taxas", 4, 0, "paid"),
+    ...[1, 2].flatMap((m) => [l("CLAUDE (previsto)", "Assinaturas", 115, m), l("CLAUDE (previsto)", "Impostos e taxas", 4, m)]),
+    l("Aluguel (previsto)", "Moradia", 1000, 1), l("Aluguel (previsto)", "Moradia", 1000, 2),
+    l("HOST - Parcela 1/2 (previsto)", "Assinaturas", 50, 1), l("HOST - Parcela 2/2 (previsto)", "Assinaturas", 50, 2),
+    l("SPOTIFY", "Assinaturas", 24, 0, "paid"), l("Geladeira", "Compras", 900, 1), l("Geladeira", "Compras", 900, 2),
+  ]);
+  assert.deepEqual(r, [
+    { nome: "Aluguel", categoria: "Moradia", valor: 1000, proximoMes: "2027-02", ultimo: null },
+    { nome: "CLAUDE", categoria: "Assinaturas", valor: 119, proximoMes: "2027-02", ultimo: { valor: 120, mes: "2027-01" } },
+  ]);
+});
