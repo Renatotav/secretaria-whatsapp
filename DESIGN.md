@@ -49,6 +49,7 @@ Use sempre os tokens; cor nova só se virar token.
 
 ## Layout
 
+- Conteúdo da tela sempre alinhado à **esquerda** no computador (pode ter `maxWidth`, nunca `margin: "0 auto"`); pedido dele em 10/12/2026.
 - Grades: `repeat(auto-fill, minmax(min(Xpx, 100%), 1fr))` — nunca estoura no celular.
 - Página com grid: `gridTemplateColumns: minmax(0, 1fr)` (tabela não alarga a página).
 - `.split` / `.split-list` / `.split-empty`: lista + detalhe que empilha no celular.
