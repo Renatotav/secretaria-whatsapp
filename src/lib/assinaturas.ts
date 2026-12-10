@@ -1,7 +1,7 @@
 import { baseName, isInstallment, isRecurring } from "./finance-common";
 
 type Linha = { description: string; category: string; subcategory: string; amount: number; date: Date; status: string };
-export type Assinatura = { nome: string; categoria: string; valor: number; proximoMes: string; ultimo: { valor: number; mes: string } | null };
+export type Assinatura = { nome: string; categoria: string; valor: number; proximoMes: string; meses: { mes: string; valor: number }[]; ultimo: { valor: number; mes: string } | null };
 
 const mesDe = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 const cent = (v: number) => Math.round(v * 100) / 100;
@@ -29,7 +29,7 @@ export function assinaturasAtivas(linhas: Linha[]): Assinatura[] {
     .map(([nome, g]) => {
       const proximoMes = [...g.abertas.keys()].sort()[0];
       const pago = [...g.pagas.keys()].sort().pop();
-      return { nome, categoria: g.categoria, valor: cent(g.abertas.get(proximoMes)!), proximoMes, ultimo: pago ? { valor: cent(g.pagas.get(pago)!), mes: pago } : null };
+      return { nome, categoria: g.categoria, valor: cent(g.abertas.get(proximoMes)!), proximoMes, meses: [...g.abertas].map(([mes, v]) => ({ mes, valor: cent(v) })).sort((a, b) => a.mes.localeCompare(b.mes)), ultimo: pago ? { valor: cent(g.pagas.get(pago)!), mes: pago } : null };
     })
     .sort((a, b) => b.valor - a.valor);
 }

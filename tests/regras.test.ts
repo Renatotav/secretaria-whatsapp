@@ -1090,7 +1090,7 @@ test("Assinaturas na aba Parcelas: soma o IOF, ignora parcelada e o que não vai
     l("SPOTIFY", "Assinaturas", 24, 0, "paid"), l("Geladeira", "Compras", 900, 1), l("Geladeira", "Compras", 900, 2),
   ]);
   assert.deepEqual(r, [
-    { nome: "Aluguel", categoria: "Moradia", valor: 1000, proximoMes: "2027-02", ultimo: null },
-    { nome: "CLAUDE", categoria: "Assinaturas", valor: 119, proximoMes: "2027-02", ultimo: { valor: 120, mes: "2027-01" } },
+    { nome: "Aluguel", categoria: "Moradia", valor: 1000, proximoMes: "2027-02", meses: [{ mes: "2027-02", valor: 1000 }, { mes: "2027-03", valor: 1000 }], ultimo: null },
+    { nome: "CLAUDE", categoria: "Assinaturas", valor: 119, proximoMes: "2027-02", meses: [{ mes: "2027-02", valor: 119 }, { mes: "2027-03", valor: 119 }], ultimo: { valor: 120, mes: "2027-01" } },
   ]);
 });

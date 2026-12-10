@@ -6,16 +6,18 @@ import { PergunteGrafico } from "../pergunta-ia";
 import { brl } from "@/lib/format";
 
 type Aberta = { n: number; mes: string; valor: number };
-type Serie = { nome: string; categoria: string; cartao: string; total: number; valor: number; proxima: number; proximaMes: string; faltam: number; restante: number; ultima: string; abertas: Aberta[] };
+type Serie = { nome: string; categoria: string; cartao: string; total: number; valor: number; proxima: number; proximaMes: string; faltam: number; restante: number; ultima: string; abertas: Aberta[]; /** Assinatura sem fim (cobra todo mês). */ fixa?: boolean };
 type Mes = { mes: string; total: number; itens: { nome: string; n: number; de: number; valor: number; ultima: boolean }[] };
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+/** Assinatura mensal no formato de parcela: entra nos cartões e no gráfico, mas não no "falta pagar" (não tem fim). */
+const comoParcela = (a: Assinatura): Serie => ({ nome: a.nome, categoria: a.categoria, cartao: "", total: 0, valor: a.valor, proxima: 0, proximaMes: a.proximoMes, faltam: a.meses.length, restante: 0, ultima: "9999-12", abertas: a.meses.map((m) => ({ n: 0, ...m })), fixa: true });
 const mesCurto = (m: string) => { const [y, mm] = m.split("-").map(Number); return `${MESES[mm - 1]}/${String(y).slice(2)}`; };
 const limpaNome = (n: string) => n.replace(/\s*\(pedido[^)]*\)/, "").replace(/\s*\((previsto|recorrente)\)/gi, "").trim();
 const card: React.CSSProperties = { background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: 14 };
 const muted: React.CSSProperties = { fontSize: 12, color: "var(--text-muted)" };
 
-type Assinatura = { nome: string; categoria: string; valor: number; proximoMes: string; ultimo: { valor: number; mes: string } | null };
+type Assinatura = { nome: string; categoria: string; valor: number; proximoMes: string; meses: { mes: string; valor: number }[]; ultimo: { valor: number; mes: string } | null };
 type Ordem = "acaba" | "valor" | "restante";
 
 /** Botão de filtro (toque liga/desliga). */
@@ -35,13 +37,15 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 /** 📆 Parcelas: quanto falta, quanto pesa cada mês e quando vem o respiro — com filtros. */
 export default function ParcelasPage() {
   const [series, setSeries] = useState<Serie[] | null>(null);
-  const [assinaturas, setAssinaturas] = useState<Assinatura[]>([]);
   const [erro, setErro] = useState(false);
   const [cartao, setCartao] = useState<string | null>(null); // null = todos; "" = o dele
   const [categoria, setCategoria] = useState<string | null>(null);
   const [ordem, setOrdem] = useState<Ordem>("acaba");
   useEffect(() => {
-    fetch("/api/finance/parcelas").then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { setSeries(d.series); setAssinaturas(d.assinaturas ?? []); }).catch(() => setErro(true));
+    fetch("/api/finance/parcelas").then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => {
+      const l: Assinatura[] = d.assinaturas ?? [];
+      setSeries([...d.series, ...l.filter((a) => a.categoria === "Assinaturas").map(comoParcela)]);
+    }).catch(() => setErro(true));
   }, []);
 
   const cartoes = useMemo(() => [...new Set((series ?? []).map((s) => s.cartao))], [series]);
@@ -59,14 +63,17 @@ export default function ParcelasPage() {
       for (const p of s.abertas) {
         const x = m.get(p.mes) ?? { mes: p.mes, total: 0, itens: [] };
         x.total += p.valor;
-        x.itens.push({ nome: limpaNome(s.nome), n: p.n, de: s.total, valor: p.valor, ultima: p.n === s.total });
+        x.itens.push({ nome: limpaNome(s.nome), n: p.n, de: s.total, valor: p.valor, ultima: !s.fixa && p.n === s.total });
         m.set(p.mes, x);
       }
     return [...m.values()].sort((a, b) => a.mes.localeCompare(b.mes)).slice(0, 12).map((x) => ({ ...x, total: Math.round(x.total * 100) / 100, itens: x.itens.sort((a, b) => b.valor - a.valor) }));
   }, [filtradas]);
 
   const totalRestante = filtradas.reduce((a, s) => a + s.restante, 0);
-  const somaAssinaturas = assinaturas.reduce((a, x) => a + x.valor, 0);
+  const grupos = [
+    { titulo: "🔁 Parcelas de assinatura", itens: filtradas.filter((s) => s.categoria === "Assinaturas") },
+    { titulo: "🛍️ Compras parceladas", itens: filtradas.filter((s) => s.categoria !== "Assinaturas") },
+  ].filter((g) => g.itens.length);
   // Respiro: o primeiro mês em que o peso cai pelo menos 20% em relação ao próximo mês.
   const respiro = meses.length > 1 ? meses.find((m) => m.total <= meses[0].total * 0.8) : undefined;
 
@@ -113,7 +120,7 @@ export default function ParcelasPage() {
               <div style={{ ...card, display: "grid", gap: 2 }}>
                 <span style={muted}>Ainda falta pagar</span>
                 <strong style={{ fontSize: 22, fontVariantNumeric: "tabular-nums" }}>{brl(totalRestante)}</strong>
-                <span style={muted}>em {filtradas.length} {filtradas.length === 1 ? "compra" : "compras"}</span>
+                <span style={muted}>em {filtradas.filter((s) => !s.fixa).length} {filtradas.filter((s) => !s.fixa).length === 1 ? "compra" : "compras"}</span>
               </div>
               {meses[0] && (
                 <div style={{ ...card, display: "grid", gap: 2 }}>
@@ -129,30 +136,22 @@ export default function ParcelasPage() {
                   <span style={muted}>a mais por mês do que em {mesCurto(meses[0].mes)}</span>
                 </div>
               )}
-              {assinaturas.length > 0 && (
-                <div style={{ ...card, display: "grid", gap: 2 }}>
-                  <span style={muted}>Assinaturas e contas fixas</span>
-                  <strong style={{ fontSize: 22, fontVariantNumeric: "tabular-nums" }}>{brl(somaAssinaturas)}</strong>
-                  <span style={muted}>por mês, além das parcelas</span>
-                </div>
-              )}
             </div>
 
             {meses.length > 0 && <Grafico meses={meses} />}
 
-            <Assinaturas lista={assinaturas} parceladas={series.filter((x) => x.categoria === "Assinaturas")} />
-
-            {/* Compras */}
-            <div>
+            {/* Assinaturas primeiro, depois as compras */}
+            {grupos.map((g) => (
+            <div key={g.titulo}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                <h2 style={{ fontSize: 16, fontWeight: 600 }}>Compras parceladas ({filtradas.length})</h2>
-                <PergunteGrafico aba="parcelas" grafico={{ titulo: "Compras parceladas", dados: filtradas }}
+                <h2 style={{ fontSize: 16, fontWeight: 600 }}>{g.titulo} ({g.itens.length})</h2>
+                <PergunteGrafico aba="parcelas" grafico={{ titulo: g.titulo, dados: g.itens }}
                   exemplos={["Qual parcela acaba primeiro?", "Qual compra ainda falta mais pagar?", "Quais acabam este ano?"]} />
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))", gap: 10, alignItems: "start" }}>
-                {filtradas.map((s) => {
+                {g.itens.map((s) => {
                   const pagas = s.total - s.faltam;
-                  const acabaLogo = s.faltam <= 2;
+                  const acabaLogo = !s.fixa && s.faltam <= 2;
                   return (
                     <div key={s.nome + s.total + s.cartao} style={{ ...card, display: "grid", gap: 8 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start" }}>
@@ -164,7 +163,7 @@ export default function ParcelasPage() {
                         {s.cartao && <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: "var(--bg-hover)", color: "var(--text-muted)" }}>💳 {s.cartao}</span>}
                         {acabaLogo && <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: "color-mix(in srgb, var(--success) 18%, transparent)", color: "var(--success)", fontWeight: 600 }}>{s.faltam === 1 ? "última parcela" : "faltam 2"}</span>}
                       </div>
-                      <div style={{ display: "grid", gap: 4 }}>
+                      {!s.fixa && <div style={{ display: "grid", gap: 4 }}>
                         <div style={{ height: 8, borderRadius: 4, background: "var(--bg-hover)", overflow: "hidden" }} title={`${pagas} de ${s.total} pagas`}>
                           <div style={{ width: `${(pagas / s.total) * 100}%`, height: "100%", background: acabaLogo ? "var(--success)" : "var(--accent)" }} />
                         </div>
@@ -172,62 +171,21 @@ export default function ParcelasPage() {
                           <span>{pagas} de {s.total} pagas · próxima {s.proxima}/{s.total} em {mesCurto(s.proximaMes)}</span>
                           <span>acaba <b style={{ color: "var(--text)" }}>{mesCurto(s.ultima)}</b></span>
                         </div>
-                      </div>
+                      </div>}
                       <div style={{ fontSize: 13 }}>
-                        Falta <b style={{ fontVariantNumeric: "tabular-nums" }}>{brl(s.restante)}</b> <span style={muted}>({s.faltam}x)</span>
+                        {s.fixa ? <>Todo mês · próxima em <b>{mesCurto(s.proximaMes)}</b> <span style={muted}>({brl(s.valor * 12)} por ano)</span></> : <>Falta <b style={{ fontVariantNumeric: "tabular-nums" }}>{brl(s.restante)}</b> <span style={muted}>({s.faltam}x)</span></>}
                       </div>
                     </div>
                   );
                 })}
               </div>
-              {!filtradas.length && <div style={{ ...muted, padding: 12 }}>Nada com esses filtros.</div>}
             </div>
+            ))}
+            {!filtradas.length && <div style={{ ...muted, padding: 12 }}>Nada com esses filtros.</div>}
           </>
         )}
-        {series && !series.length && <Assinaturas lista={assinaturas} parceladas={[]} />}
       </div>
     </div>
-  );
-}
-
-/** 🔁 O que cobra todo mês e não tem fim; as parceladas (anuais) ficam na lista de compras. */
-function Assinaturas({ lista, parceladas }: { lista: Assinatura[]; parceladas: Serie[] }) {
-  const grupos = [
-    { titulo: "🔁 Assinaturas", itens: lista.filter((x) => x.categoria === "Assinaturas") },
-    { titulo: "🏠 Contas fixas", itens: lista.filter((x) => x.categoria !== "Assinaturas") },
-  ].filter((g) => g.itens.length);
-  return (
-    <>
-      {grupos.map((g) => {
-        const mes = g.itens.reduce((a, x) => a + x.valor, 0);
-        return (
-          <div key={g.titulo} style={card}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-              <h2 style={{ fontSize: 16, fontWeight: 600 }}>{g.titulo} ({g.itens.length})</h2>
-              <span style={{ fontSize: 13, color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}><b style={{ color: "var(--text)" }}>{brl(mes)}</b> por mês · {brl(mes * 12)} por ano</span>
-            </div>
-            {g.itens.map((x) => {
-              const subiu = x.ultimo && x.ultimo.valor - x.valor >= 1;
-              return (
-                <div key={x.nome} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "10px 0", borderTop: "1px solid var(--border-light)", marginTop: 8 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 14, overflowWrap: "anywhere" }}>{x.nome}</div>
-                    <div style={{ fontSize: 13, color: "var(--text-muted)" }}>próxima em {mesCurto(x.proximoMes)}{x.ultimo && <> · <span style={subiu ? { color: "var(--warning)" } : undefined}>última {brl(x.ultimo.valor)} em {mesCurto(x.ultimo.mes)}</span></>}</div>
-                  </div>
-                  <div style={{ textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
-                    <div style={{ fontSize: 14, fontWeight: 600 }}>{brl(x.valor)}</div>
-                    <div style={{ fontSize: 13, color: "var(--text-muted)" }}>{brl(x.valor * 12)}/ano</div>
-                  </div>
-                </div>
-              );
-            })}
-            {g.titulo.includes("Assinaturas") && parceladas.length > 0 && (
-              <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 8 }}>Parceladas, já contadas nas parcelas: {parceladas.map((x) => `${limpaNome(x.nome)} ${brl(x.valor)} até ${mesCurto(x.ultima)}`).join(" · ")}</p>
-            )}
-          </div>
-        );
-      })}
-    </>
   );
 }
 
@@ -290,7 +248,7 @@ function Grafico({ meses }: { meses: Mes[] }) {
             {atual.itens.map((x, i) => (
               <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}>
                 <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                  {x.nome} <span style={muted}>{x.n}/{x.de}</span>
+                  {x.nome} <span style={muted}>{x.de ? `${x.n}/${x.de}` : "todo mês"}</span>
                   {x.ultima && <span style={{ marginLeft: 6, fontSize: 11, color: "var(--success)", fontWeight: 600 }}>✓ última</span>}
                 </span>
                 <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{brl(x.valor)}</span>
