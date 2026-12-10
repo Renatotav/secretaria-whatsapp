@@ -7,7 +7,7 @@ import { brl } from "@/lib/format";
 
 type Aberta = { n: number; mes: string; valor: number };
 type Serie = { nome: string; categoria: string; cartao: string; total: number; valor: number; proxima: number; proximaMes: string; faltam: number; restante: number; ultima: string; abertas: Aberta[]; /** Assinatura sem fim (cobra todo mês). */ fixa?: boolean };
-type Mes = { mes: string; total: number; itens: { nome: string; n: number; de: number; valor: number; ultima: boolean }[] };
+type Mes = { mes: string; total: number; itens: { nome: string; n: number; de: number; valor: number; ultima: boolean; meu: boolean }[] };
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 /** Assinatura mensal no formato de parcela: entra nos cartões e no gráfico, mas não no "falta pagar" (não tem fim). */
@@ -63,7 +63,7 @@ export default function ParcelasPage() {
       for (const p of s.abertas) {
         const x = m.get(p.mes) ?? { mes: p.mes, total: 0, itens: [] };
         x.total += p.valor;
-        x.itens.push({ nome: limpaNome(s.nome), n: p.n, de: s.total, valor: p.valor, ultima: !s.fixa && p.n === s.total });
+        x.itens.push({ nome: limpaNome(s.nome), n: p.n, de: s.total, valor: p.valor, ultima: !s.fixa && p.n === s.total, meu: !s.cartao });
         m.set(p.mes, x);
       }
     return [...m.values()].sort((a, b) => a.mes.localeCompare(b.mes)).slice(0, 12).map((x) => ({ ...x, total: Math.round(x.total * 100) / 100, itens: x.itens.sort((a, b) => b.valor - a.valor) }));
@@ -74,8 +74,10 @@ export default function ParcelasPage() {
     { titulo: "🔁 Parcelas de assinatura", itens: filtradas.filter((s) => s.categoria === "Assinaturas") },
     { titulo: "🛍️ Compras parceladas", itens: filtradas.filter((s) => s.categoria !== "Assinaturas") },
   ].filter((g) => g.itens.length);
+  // A próxima fatura é a do cartão dele: sobra de cartão de outra pessoa (S25) num mês já pago não conta (10/12).
+  const inicio = Math.max(0, meses.findIndex((m) => m.itens.some((x) => x.meu)));
   // Respiro: o primeiro mês em que o peso cai pelo menos 20% em relação ao próximo mês.
-  const respiro = meses.length > 1 ? meses.find((m) => m.total <= meses[0].total * 0.8) : undefined;
+  const respiro = meses.slice(inicio + 1).find((m) => m.total <= meses[inicio].total * 0.8);
 
   return (
     <div style={{ height: "100%", overflowY: "auto" }}>
@@ -122,23 +124,23 @@ export default function ParcelasPage() {
                 <strong style={{ fontSize: 22, fontVariantNumeric: "tabular-nums" }}>{brl(totalRestante)}</strong>
                 <span style={muted}>em {filtradas.filter((s) => !s.fixa).length} {filtradas.filter((s) => !s.fixa).length === 1 ? "compra" : "compras"}</span>
               </div>
-              {meses[0] && (
+              {meses[inicio] && (
                 <div style={{ ...card, display: "grid", gap: 2 }}>
-                  <span style={muted}>Próxima fatura ({mesCurto(meses[0].mes)})</span>
-                  <strong style={{ fontSize: 22, fontVariantNumeric: "tabular-nums" }}>{brl(meses[0].total)}</strong>
-                  <span style={muted}>{meses[0].itens.length} parcela(s)</span>
+                  <span style={muted}>Próxima fatura ({mesCurto(meses[inicio].mes)})</span>
+                  <strong style={{ fontSize: 22, fontVariantNumeric: "tabular-nums" }}>{brl(meses[inicio].total)}</strong>
+                  <span style={muted}>{meses[inicio].itens.length} parcela(s)</span>
                 </div>
               )}
               {respiro && (
                 <div style={{ ...card, display: "grid", gap: 2, borderColor: "color-mix(in srgb, var(--success) 45%, transparent)" }}>
                   <span style={muted}>Respiro em {mesCurto(respiro.mes)}</span>
-                  <strong style={{ fontSize: 22, color: "var(--success)", fontVariantNumeric: "tabular-nums" }}>+{brl(meses[0].total - respiro.total)}</strong>
-                  <span style={muted}>a mais por mês do que em {mesCurto(meses[0].mes)}</span>
+                  <strong style={{ fontSize: 22, color: "var(--success)", fontVariantNumeric: "tabular-nums" }}>+{brl(meses[inicio].total - respiro.total)}</strong>
+                  <span style={muted}>a mais por mês do que em {mesCurto(meses[inicio].mes)}</span>
                 </div>
               )}
             </div>
 
-            {meses.length > 0 && <Grafico meses={meses} />}
+            {meses.length > 0 && <Grafico key={`${cartao}|${categoria}`} meses={meses} inicio={inicio} />}
 
             {/* Assinaturas primeiro, depois as compras */}
             {grupos.map((g) => (
@@ -190,9 +192,9 @@ export default function ParcelasPage() {
 }
 
 /** Barras: quanto as parcelas somam em cada mês; tocar mostra quais são. */
-function Grafico({ meses }: { meses: Mes[] }) {
+function Grafico({ meses, inicio }: { meses: Mes[]; inicio: number }) {
   const [ref, w] = useWidth<HTMLDivElement>(600);
-  const [sel, setSel] = useState<number>(0);
+  const [sel, setSel] = useState<number>(inicio);
   const h = 200, top = 26, base = h - 28, left = 6;
   const max = Math.max(...meses.map((m) => m.total)) * 1.15 || 1;
   const passo = (w - left * 2) / meses.length;
