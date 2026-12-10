@@ -71,7 +71,7 @@ export default function InstancesPage() {
 
   return (
     <div style={{ height: "100%", overflowY: "auto" }}>
-      <div style={{ maxWidth: 720, margin: "0 auto", padding: "24px 24px 60px" }}>
+      <div style={{ maxWidth: 720, padding: "24px 24px 60px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
           <h1 style={{ fontSize: 20, fontWeight: 700 }}>📡 Instâncias Evolution</h1>
           <button className="btn-ghost" onClick={load} disabled={loading}>

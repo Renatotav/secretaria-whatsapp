@@ -40,7 +40,7 @@ export default function MaisPage() {
 
   return (
     <div style={{ height: "100%", overflowY: "auto" }}>
-      <div style={{ maxWidth: 680, margin: "0 auto", padding: "20px 16px 32px", display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ maxWidth: 680, padding: "20px 16px 32px", display: "flex", flexDirection: "column", gap: 14 }}>
         <h1>☰ Mais</h1>
 
         <Link

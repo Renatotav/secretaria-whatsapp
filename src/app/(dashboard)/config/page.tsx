@@ -243,7 +243,7 @@ export default function ConfigPage() {
 
   return (
     <div style={{ height: "100%", overflowY: "auto" }}>
-      <div style={{ maxWidth: 680, margin: "0 auto", padding: "24px 16px 0" }}>
+      <div style={{ maxWidth: 680, padding: "24px 16px 0" }}>
         <header style={{ marginBottom: 20 }}>
           <h1 style={{ fontSize: 20, fontWeight: 700 }}>⚙️ Configurações</h1>
           <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>

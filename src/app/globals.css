@@ -312,7 +312,7 @@ button:active, .btn-primary:active, .btn-ghost:active { transform: scale(0.97); 
 .cfg-advanced-body { padding: 0 16px 16px; }
 .cfg-advanced-body > h3:first-child { border-top: 0; padding-top: 0; margin-top: 4px; }
 .cfg-savebar { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--border); padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); }
-.cfg-savebar-inner { max-width: 648px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+.cfg-savebar-inner { max-width: 648px; margin: 0; display: flex; align-items: center; gap: 12px; }
 @media (prefers-reduced-motion: reduce) { .cfg-chevron { transition: none; } }
 
 /* Títulos das telas iguais em todas as abas (antes cada uma tinha 15, 16 ou 20 px). */

@@ -284,7 +284,7 @@ export default function DiaryPage() {
 
   return (
     <div style={{ height: "100%", overflowY: "auto" }}>
-      <div style={{ maxWidth: 780, margin: "0 auto", padding: "24px 16px 60px" }}>
+      <div style={{ maxWidth: 780, padding: "24px 16px 60px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 6 }}>
           <h1 style={{ fontSize: 20, fontWeight: 700, whiteSpace: "nowrap" }}>📓 Diário</h1>
           <input
