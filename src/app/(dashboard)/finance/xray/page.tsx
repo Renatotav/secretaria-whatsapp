@@ -135,7 +135,7 @@ function XRayContent() {
 
   return (
     <div style={{ height: "100%", overflowY: "auto" }}>
-    <div style={{ padding: "16px", maxWidth: 1200, margin: "0 auto", paddingBottom: 60 }}>
+    <div style={{ padding: "16px", maxWidth: 1200, paddingBottom: 60 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <Link href="/finance" style={{ color: "var(--accent)", textDecoration: "none", fontSize: 13, marginBottom: 6, display: "inline-block" }}>

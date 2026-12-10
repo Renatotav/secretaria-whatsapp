@@ -391,7 +391,7 @@ export default function FinancePage() {
 
   return (
     <div style={{ height: "100%", overflowY: "auto" }}>
-      <div style={{ maxWidth: 1200, margin: "0 auto", paddingBottom: 160 }} className="page-pad">
+      <div style={{ maxWidth: 1200, paddingBottom: 160 }} className="page-pad">
         <div className="fin-head" style={{ marginBottom: 20 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <h1 style={{ fontSize: 20, fontWeight: 700 }}>💰 Financeiro</h1>
