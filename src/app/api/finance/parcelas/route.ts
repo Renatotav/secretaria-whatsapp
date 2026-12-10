@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAuthenticated } from "@/lib/auth";
 import { withErrorHandling } from "@/lib/api-handler";
-import { assinaturasAtivas } from "@/lib/assinaturas";
+import { assinaturasAtivas, assinaturasPagas } from "@/lib/assinaturas";
 
 /**
  * Aba Parcelas (pedido dele, 22/10/2026): cada compra parcelada (nome, parcela
@@ -74,5 +74,11 @@ export const GET = withErrorHandling(async (request: Request) => {
     where: { type: "expense", account: { notIn: ["VR", "Vale antigo"] }, NOT: { description: { contains: "Parcela " } }, date: { gte: new Date(hoje.getUTCFullYear(), hoje.getUTCMonth() - 2, 1) } },
     select: { description: true, amount: true, date: true, status: true, category: true, subcategory: true },
   });
-  return NextResponse.json({ series: lista, meses, assinaturas: assinaturasAtivas(fixas) });
+  // O que já foi pago neste mês: continua na tela, marcado (pedido dele, 10/12/2026).
+  const mesAtual = `${hoje.getUTCFullYear()}-${String(hoje.getUTCMonth() + 1).padStart(2, "0")}`;
+  const pagas = [
+    ...[...series.values()].flatMap((s) => s.parcelas.filter((p) => p.paga && p.mes === mesAtual).map((p) => ({ nome: s.nome, n: p.n, de: s.total, mes: p.mes, valor: p.valor, cartao: s.cartao, categoria: s.categoria }))),
+    ...assinaturasPagas(fixas, mesAtual).map((a) => ({ ...a, n: 0, de: 0, mes: mesAtual, cartao: "", categoria: "Assinaturas" })),
+  ];
+  return NextResponse.json({ series: lista, meses, assinaturas: assinaturasAtivas(fixas), pagas });
 });

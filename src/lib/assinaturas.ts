@@ -6,12 +6,13 @@ export type Assinatura = { nome: string; categoria: string; valor: number; proxi
 const mesDe = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 const cent = (v: number) => Math.round(v * 100) / 100;
 
+const chave = (l: Linha) => baseName(l).replace(/\s*\(compra em [^)]*\)/, "").trim();
+
 /**
  * Assinaturas e contas que se repetem, para a aba Parcelas (pedido dele, 10/12/2026): o que ainda vai
  * cobrar em pelo menos 2 meses. Mesmo nome no mesmo mês soma (serviço + IOF). As parceladas já têm lugar próprio.
  */
 export function assinaturasAtivas(linhas: Linha[]): Assinatura[] {
-  const chave = (l: Linha) => baseName(l).replace(/\s*\(compra em [^)]*\)/, "").trim();
   const nomes = new Map<string, { categoria: string; maior: number; abertas: Map<string, number>; pagas: Map<string, number> }>();
   for (const l of linhas) {
     if (isInstallment(l.description)) continue;
@@ -32,4 +33,11 @@ export function assinaturasAtivas(linhas: Linha[]): Assinatura[] {
       return { nome, categoria: g.categoria, valor: cent(g.abertas.get(proximoMes)!), proximoMes, meses: [...g.abertas].map(([mes, v]) => ({ mes, valor: cent(v) })).sort((a, b) => a.mes.localeCompare(b.mes)), ultimo: pago ? { valor: cent(g.pagas.get(pago)!), mes: pago } : null };
     })
     .sort((a, b) => b.valor - a.valor);
+}
+
+/** Assinaturas já pagas no mês ("2026-12"), somando o IOF do mesmo nome: na aba Parcelas o que foi pago não some, fica marcado. */
+export function assinaturasPagas(linhas: Linha[], mes: string): { nome: string; valor: number }[] {
+  const pagas = linhas.filter((l) => l.status === "paid" && mesDe(l.date) === mes && !isInstallment(l.description));
+  const nomes = new Set(pagas.filter((l) => l.category === "Assinaturas").map(chave));
+  return [...nomes].map((nome) => ({ nome, valor: cent(pagas.filter((l) => chave(l) === nome).reduce((a, l) => a + l.amount, 0)) }));
 }

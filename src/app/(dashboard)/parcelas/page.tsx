@@ -7,7 +7,10 @@ import { brl } from "@/lib/format";
 
 type Aberta = { n: number; mes: string; valor: number };
 type Serie = { nome: string; categoria: string; cartao: string; total: number; valor: number; proxima: number; proximaMes: string; faltam: number; restante: number; ultima: string; abertas: Aberta[]; /** Assinatura sem fim (cobra todo mês). */ fixa?: boolean };
-type Mes = { mes: string; total: number; itens: { nome: string; n: number; de: number; valor: number; ultima: boolean; meu: boolean }[] };
+/** Já paga neste mês: não some, fica marcada. */
+type Paga = { nome: string; n: number; de: number; mes: string; valor: number; cartao: string; categoria: string };
+/** total = o que falta pagar no mês; pago = o que já saiu. */
+type Mes = { mes: string; total: number; pago: number; itens: { nome: string; n: number; de: number; valor: number; ultima: boolean; meu: boolean; paga: boolean }[] };
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 /** Assinatura mensal no formato de parcela: entra nos cartões e no gráfico, mas não no "falta pagar" (não tem fim). */
@@ -37,6 +40,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 /** 📆 Parcelas: quanto falta, quanto pesa cada mês e quando vem o respiro — com filtros. */
 export default function ParcelasPage() {
   const [series, setSeries] = useState<Serie[] | null>(null);
+  const [pagas, setPagas] = useState<Paga[]>([]);
   const [erro, setErro] = useState(false);
   const [cartao, setCartao] = useState<string | null>(null); // null = todos; "" = o dele
   const [categoria, setCategoria] = useState<string | null>(null);
@@ -44,6 +48,7 @@ export default function ParcelasPage() {
   useEffect(() => {
     fetch("/api/finance/parcelas").then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => {
       const l: Assinatura[] = d.assinaturas ?? [];
+      setPagas(d.pagas ?? []);
       setSeries([...d.series, ...l.filter((a) => a.categoria === "Assinaturas").map(comoParcela)]);
     }).catch(() => setErro(true));
   }, []);
@@ -61,13 +66,20 @@ export default function ParcelasPage() {
     const m = new Map<string, Mes>();
     for (const s of filtradas)
       for (const p of s.abertas) {
-        const x = m.get(p.mes) ?? { mes: p.mes, total: 0, itens: [] };
+        const x = m.get(p.mes) ?? { mes: p.mes, total: 0, pago: 0, itens: [] };
         x.total += p.valor;
-        x.itens.push({ nome: limpaNome(s.nome), n: p.n, de: s.total, valor: p.valor, ultima: !s.fixa && p.n === s.total, meu: !s.cartao });
+        x.itens.push({ nome: limpaNome(s.nome), n: p.n, de: s.total, valor: p.valor, ultima: !s.fixa && p.n === s.total, meu: !s.cartao, paga: false });
         m.set(p.mes, x);
       }
-    return [...m.values()].sort((a, b) => a.mes.localeCompare(b.mes)).slice(0, 12).map((x) => ({ ...x, total: Math.round(x.total * 100) / 100, itens: x.itens.sort((a, b) => b.valor - a.valor) }));
-  }, [filtradas]);
+    for (const p of pagas) {
+      if ((cartao !== null && p.cartao !== cartao) || (categoria !== null && p.categoria !== categoria)) continue;
+      const x = m.get(p.mes) ?? { mes: p.mes, total: 0, pago: 0, itens: [] };
+      x.pago += p.valor;
+      x.itens.push({ nome: limpaNome(p.nome), n: p.n, de: p.de, valor: p.valor, ultima: p.de > 0 && p.n === p.de, meu: !p.cartao, paga: true });
+      m.set(p.mes, x);
+    }
+    return [...m.values()].sort((a, b) => a.mes.localeCompare(b.mes)).slice(0, 12).map((x) => ({ ...x, total: Math.round(x.total * 100) / 100, itens: x.itens.sort((a, b) => Number(a.paga) - Number(b.paga) || b.valor - a.valor) }));
+  }, [filtradas, pagas, cartao, categoria]);
 
   const totalRestante = filtradas.reduce((a, s) => a + s.restante, 0);
   const grupos = [
@@ -75,7 +87,7 @@ export default function ParcelasPage() {
     { titulo: "🛍️ Compras parceladas", itens: filtradas.filter((s) => s.categoria !== "Assinaturas") },
   ].filter((g) => g.itens.length);
   // A próxima fatura é a do cartão dele: sobra de cartão de outra pessoa (S25) num mês já pago não conta (10/12).
-  const inicio = Math.max(0, meses.findIndex((m) => m.itens.some((x) => x.meu)));
+  const inicio = Math.max(0, meses.findIndex((m) => m.itens.some((x) => x.meu && !x.paga)));
   // Respiro: o primeiro mês em que o peso cai pelo menos 20% em relação ao próximo mês.
   const respiro = meses.slice(inicio + 1).find((m) => m.total <= meses[inicio].total * 0.8);
 
@@ -128,7 +140,7 @@ export default function ParcelasPage() {
                 <div style={{ ...card, display: "grid", gap: 2 }}>
                   <span style={muted}>Próxima fatura ({mesCurto(meses[inicio].mes)})</span>
                   <strong style={{ fontSize: 22, fontVariantNumeric: "tabular-nums" }}>{brl(meses[inicio].total)}</strong>
-                  <span style={muted}>{meses[inicio].itens.length} parcela(s)</span>
+                  <span style={muted}>{meses[inicio].itens.filter((x) => !x.paga).length} parcela(s)</span>
                 </div>
               )}
               {respiro && (
@@ -152,7 +164,8 @@ export default function ParcelasPage() {
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))", gap: 10, alignItems: "start" }}>
                 {g.itens.map((s) => {
-                  const pagas = s.total - s.faltam;
+                  const jaPagas = s.total - s.faltam;
+                  const pagaNoMes = pagas.find((p) => p.nome === s.nome && p.de === s.total && p.cartao === s.cartao);
                   const acabaLogo = !s.fixa && s.faltam <= 2;
                   return (
                     <div key={s.nome + s.total + s.cartao} style={{ ...card, display: "grid", gap: 8 }}>
@@ -163,14 +176,15 @@ export default function ParcelasPage() {
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
                         <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: "var(--bg-hover)", color: "var(--text-muted)" }}>{s.categoria}</span>
                         {s.cartao && <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: "var(--bg-hover)", color: "var(--text-muted)" }}>💳 {s.cartao}</span>}
+                        {pagaNoMes && <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: "color-mix(in srgb, var(--success) 18%, transparent)", color: "var(--success)", fontWeight: 600 }}>✓ {mesCurto(pagaNoMes.mes)} pago</span>}
                         {acabaLogo && <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: "color-mix(in srgb, var(--success) 18%, transparent)", color: "var(--success)", fontWeight: 600 }}>{s.faltam === 1 ? "última parcela" : "faltam 2"}</span>}
                       </div>
                       {!s.fixa && <div style={{ display: "grid", gap: 4 }}>
-                        <div style={{ height: 8, borderRadius: 4, background: "var(--bg-hover)", overflow: "hidden" }} title={`${pagas} de ${s.total} pagas`}>
-                          <div style={{ width: `${(pagas / s.total) * 100}%`, height: "100%", background: acabaLogo ? "var(--success)" : "var(--accent)" }} />
+                        <div style={{ height: 8, borderRadius: 4, background: "var(--bg-hover)", overflow: "hidden" }} title={`${jaPagas} de ${s.total} pagas`}>
+                          <div style={{ width: `${(jaPagas / s.total) * 100}%`, height: "100%", background: acabaLogo ? "var(--success)" : "var(--accent)" }} />
                         </div>
                         <div style={{ ...muted, display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                          <span>{pagas} de {s.total} pagas · próxima {s.proxima}/{s.total} em {mesCurto(s.proximaMes)}</span>
+                          <span>{jaPagas} de {s.total} pagas · próxima {s.proxima}/{s.total} em {mesCurto(s.proximaMes)}</span>
                           <span>acaba <b style={{ color: "var(--text)" }}>{mesCurto(s.ultima)}</b></span>
                         </div>
                       </div>}
@@ -196,7 +210,7 @@ function Grafico({ meses, inicio }: { meses: Mes[]; inicio: number }) {
   const [ref, w] = useWidth<HTMLDivElement>(600);
   const [sel, setSel] = useState<number>(inicio);
   const h = 200, top = 26, base = h - 28, left = 6;
-  const max = Math.max(...meses.map((m) => m.total)) * 1.15 || 1;
+  const max = Math.max(...meses.map((m) => m.total + m.pago)) * 1.15 || 1;
   const passo = (w - left * 2) / meses.length;
   const bw = Math.min(36, passo * 0.64);
   const y = (v: number) => base - (v / max) * (base - top);
@@ -225,12 +239,13 @@ function Grafico({ meses, inicio }: { meses: Mes[]; inicio: number }) {
                 onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setSel(i)}
                 tabIndex={0}
                 role="button"
-                aria-label={`${mesCurto(m.mes)}: ${brl(m.total)}`}
+                aria-label={`${mesCurto(m.mes)}: ${brl(m.total)} a pagar${m.pago ? `, ${brl(m.pago)} pago` : ""}`}
                 style={{ cursor: "pointer", outline: "none" }}
               >
                 <rect x={cx - passo / 2} y={0} width={passo} height={h} fill={on ? "var(--bg-hover)" : "transparent"} rx={6} />
-                <rect x={cx - bw / 2} y={y(m.total)} width={bw} height={Math.max(2, base - y(m.total))} rx={5} fill={on ? "var(--accent)" : "color-mix(in srgb, var(--accent) 65%, transparent)"} />
-                {(passo >= 34 || on) && <text x={cx} y={y(m.total) - 7} textAnchor="middle" fontSize={10} fill={on ? "var(--text)" : "var(--text-muted)"} fontWeight={on ? 700 : 400}>{curto(m.total)}</text>}
+                {m.pago > 0 && <rect x={cx - bw / 2} y={y(m.pago)} width={bw} height={Math.max(2, base - y(m.pago))} rx={5} fill="var(--success)" opacity={on ? 1 : 0.65} />}
+                {m.total > 0 && <rect x={cx - bw / 2} y={y(m.total + m.pago)} width={bw} height={Math.max(2, base - y(m.total) - (m.pago > 0 ? 1 : 0))} rx={5} fill={on ? "var(--accent)" : "color-mix(in srgb, var(--accent) 65%, transparent)"} />}
+                {(passo >= 34 || on) && <text x={cx} y={y(m.total + m.pago) - 7} textAnchor="middle" fontSize={10} fill={on ? "var(--text)" : "var(--text-muted)"} fontWeight={on ? 700 : 400}>{curto(m.total + m.pago)}</text>}
                 <text x={cx} y={h - 10} textAnchor="middle" fontSize={10} fill={acaba ? "var(--success)" : "var(--text-muted)"} fontWeight={on ? 700 : 400}>
                   {passo < 44 ? MESES[Number(m.mes.slice(5)) - 1].slice(0, 1) : MESES[Number(m.mes.slice(5)) - 1]}
                 </text>
@@ -239,13 +254,14 @@ function Grafico({ meses, inicio }: { meses: Mes[]; inicio: number }) {
           })}
         </svg>
       </div>
-      <div style={{ ...muted, marginTop: 2 }}>Mês em verde = alguma parcela acaba nele.</div>
+      <div style={{ ...muted, marginTop: 2 }}>{meses.some((m) => m.pago > 0) && "Barra verde = já pago. "}Mês em verde = alguma parcela acaba nele.</div>
       {atual && (
         <div style={{ marginTop: 10, padding: 12, borderRadius: 10, background: "var(--bg-hover)", display: "grid", gap: 8 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
             <strong>{mesCurto(atual.mes)}</strong>
-            <strong style={{ fontVariantNumeric: "tabular-nums" }}>{brl(atual.total)}</strong>
+            <strong style={{ fontVariantNumeric: "tabular-nums" }}>{atual.pago > 0 ? (atual.total > 0 ? `falta ${brl(atual.total)}` : "✅ tudo pago") : brl(atual.total)}</strong>
           </div>
+          {atual.pago > 0 && <div style={{ fontSize: 13, color: "var(--success)" }}>✅ {brl(atual.pago)} já pago</div>}
           <div style={{ display: "grid", gap: 6 }}>
             {atual.itens.map((x, i) => (
               <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}>
@@ -253,7 +269,7 @@ function Grafico({ meses, inicio }: { meses: Mes[]; inicio: number }) {
                   {x.nome} <span style={muted}>{x.de ? `${x.n}/${x.de}` : "todo mês"}</span>
                   {x.ultima && <span style={{ marginLeft: 6, fontSize: 11, color: "var(--success)", fontWeight: 600 }}>✓ última</span>}
                 </span>
-                <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{brl(x.valor)}</span>
+                <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", color: x.paga ? "var(--success)" : undefined }}>{x.paga && "✓ pago "}{brl(x.valor)}</span>
               </div>
             ))}
           </div>

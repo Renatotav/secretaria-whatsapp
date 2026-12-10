@@ -1080,7 +1080,9 @@ test("Salário de dezembro nos próximos meses, a qualquer hora (09/12)", async 
 
 
 test("Assinaturas na aba Parcelas: soma o IOF, ignora parcelada e o que não vai cobrar mais (10/12)", async () => {
-  const { assinaturasAtivas } = await import("../src/lib/assinaturas");
+  const { assinaturasAtivas, assinaturasPagas } = await import("../src/lib/assinaturas");
+  const pg = (description: string, category: string, amount: number) => ({ description, category, subcategory: "", amount, date: new Date(2026, 11, 10), status: "paid" });
+  assert.deepEqual(assinaturasPagas([pg("CLAUDE", "Assinaturas", 116), pg("CLAUDE", "Impostos e taxas", 4), pg("MERCADO", "Alimentação", 50)], "2026-12"), [{ nome: "CLAUDE", valor: 120 }]);
   const l = (description: string, category: string, amount: number, mes: number, status = "pending") => ({ description, category, subcategory: "", amount, date: new Date(2027, mes, 10), status });
   const r = assinaturasAtivas([
     l("CLAUDE", "Assinaturas", 116, 0, "paid"), l("CLAUDE", "Impostos e taxas", 4, 0, "paid"),
