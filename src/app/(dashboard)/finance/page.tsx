@@ -6,7 +6,7 @@ import { useConta } from "@/lib/use-conta";
 import { OlhoValores } from "../olho-valores";
 import { GoalsSection } from "./GoalsSection";
 import { BudgetsManager } from "./BudgetsManager";
-import { CreditCardsSection } from "./CreditCardsSection";
+import { CreditCardsSection, FaturaVencendo } from "./CreditCardsSection";
 import { InsightsModal } from "./InsightsModal";
 import { InvoiceDrawer } from "./InvoiceDrawer";
 import { autoEntryDates } from "@/lib/dates";
@@ -396,20 +396,18 @@ export default function FinancePage() {
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <h1 style={{ fontSize: 20, fontWeight: 700 }}>💰 Financeiro</h1>
           </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <Link href={`/finance/xray?month=${month}`} className="btn-secondary fin-icone" aria-label="Raio-X" title="Raio-X">🔍</Link>
+            <button type="button" className="btn-ghost fin-icone" aria-label="Insights IA" title="Insights IA" onClick={() => setShowInsights(true)}>✨</button>
+            <OlhoValores icone />
+          </div>
           <div className="fin-tools">
-            <Link href={`/finance/xray?month=${month}`} className="btn-secondary" style={{ fontSize: 12, padding: "6px 12px" }}>
-              🔍 Raio-X
-            </Link>
-            <button className="btn-primary" style={{ fontSize: 12, padding: "6px 12px" }} onClick={() => setShowInsights(true)}>
-              ✨ Insights IA
-            </button>
-            <OlhoValores />
             <select
               value={selectedAccount}
               onChange={(e) => setSelectedAccount(e.target.value)}
-              style={{ width: "auto", minWidth: 160, maxWidth: 220, padding: "6px 12px" }}
+              aria-label="Conta" style={{ flex: "1 1 130px", width: "auto", minWidth: 0, maxWidth: 220, padding: "6px 4px" }}
             >
-              <option value="all">📊 Todas as contas</option>
+              <option value="all">Todas as contas</option>
               <option value="Principal">🏦 Conta Principal</option>
               {allAccounts.filter(a => a !== "Principal" && a !== "all").map(acc => (
                 <option key={acc} value={acc}>
@@ -451,6 +449,7 @@ export default function FinancePage() {
         {showInsights && <InsightsModal month={month} onClose={() => setShowInsights(false)} />}
         {selectedInvoiceId && <InvoiceDrawer entryId={selectedInvoiceId} onClose={() => setSelectedInvoiceId(null)} />}
 
+        <FaturaVencendo versao={entries} />
         {month === currentMonth() && <LivreParaGastar />}
 
         {/* Resultado do mês em destaque; entrou/saiu e o saldo acumulado logo abaixo */}

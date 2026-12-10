@@ -55,7 +55,7 @@ export function CreditCardsSection({ onPaid }: { onPaid?: () => void }) {
   if (loading || invoices.length === 0) return null; // Não mostra se não tiver fatura
 
   return (
-    <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: 16, marginBottom: 20 }}>
+    <div id="faturas" style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: 16, marginBottom: 20, scrollMarginTop: 12 }}>
       <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12 }}>💳 Faturas em aberto</h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
         {(todas ? invoices : invoices.slice(0, 2)).map((inv) => {
@@ -86,11 +86,43 @@ export function CreditCardsSection({ onPaid }: { onPaid?: () => void }) {
 
 /** "vence em 3 dias" (âmbar até 3 dias, para não pegar de surpresa). */
 function VenceEm({ iso }: { iso: string }) {
-  const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
-  const dias = Math.round((Date.parse(iso.slice(0, 10)) - Date.parse(hoje)) / 86_400_000);
+  const dias = diasAte(iso);
   const texto = dias < 0 ? `venceu há ${-dias} dia(s)` : dias === 0 ? "vence hoje" : dias === 1 ? "vence amanhã" : `vence em ${dias} dias`;
   const perto = dias <= 3;
   return (
     <span style={{ justifySelf: "start", alignSelf: "flex-start", fontSize: 12, fontWeight: 600, padding: "2px 8px", borderRadius: 999, color: perto ? "var(--warning)" : "var(--text-muted)", background: "color-mix(in srgb, currentColor 12%, transparent)", border: "1px solid color-mix(in srgb, currentColor 30%, transparent)" }}>{texto}</span>
+  );
+}
+
+/** Dias até o vencimento, contando pelo dia de Brasília. */
+function diasAte(iso: string) {
+  const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+  return Math.round((Date.parse(iso.slice(0, 10)) - Date.parse(hoje)) / 86_400_000);
+}
+
+/** Faixa no topo só quando há fatura vencida ou vencendo em até 3 dias; "Ver" desce até as faturas. */
+export function FaturaVencendo({ versao }: { versao: unknown }) {
+  const [inv, setInv] = useState<Invoice | null>(null);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    fetch("/api/finance/credit-cards")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((lista: Invoice[]) => {
+        const perto = lista.filter((x) => diasAte(x.dueDate) <= 3).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+        setInv(perto[0] ?? null);
+        setN(perto.length);
+      })
+      .catch(() => {});
+  }, [versao]);
+  if (!inv) return null;
+  const dias = diasAte(inv.dueDate);
+  const quando = dias < 0 ? `venceu há ${-dias} dia(s)` : dias === 0 ? "vence hoje" : dias === 1 ? "vence amanhã" : `vence em ${dias} dias`;
+  return (
+    <button type="button" onClick={() => document.getElementById("faturas")?.scrollIntoView({ behavior: "smooth" })}
+      style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 48, padding: "8px 14px", marginBottom: 12, borderRadius: 12, background: "#3a2a0c", color: "var(--text)", fontSize: 14, textAlign: "left", cursor: "pointer" }}>
+      <span aria-hidden>⚠️</span>
+      <span style={{ flex: 1 }}>Fatura {quando} · <b style={{ whiteSpace: "nowrap" }}>{brl(inv.total)}</b>{n > 1 ? ` (+${n - 1})` : ""}</span>
+      <b style={{ whiteSpace: "nowrap" }}>Ver ›</b>
+    </button>
   );
 }
