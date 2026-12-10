@@ -153,9 +153,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   marginBottom: 2,
                   fontSize: 13,
                   fontWeight: isActive ? 600 : 400,
-                  color: isActive ? "var(--accent)" : "var(--text-muted)",
-                  background: isActive ? "var(--accent-dim)" : "transparent",
-                  border: isActive ? "1px solid var(--accent-border)" : "1px solid transparent",
+                  color: isActive ? "var(--text)" : "var(--text-muted)",
+                  background: isActive ? "var(--bg-hover)" : "transparent",
+                  border: isActive ? "1px solid var(--border)" : "1px solid transparent",
                   textDecoration: "none",
                   transition: "all 0.15s",
                 }}

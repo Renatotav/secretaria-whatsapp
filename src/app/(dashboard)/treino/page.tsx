@@ -42,7 +42,7 @@ const dia = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("pt-
 const card: React.CSSProperties = { background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: 14, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 };
 const muted: React.CSSProperties = { fontSize: 12, color: "var(--text-muted)" };
 const input: React.CSSProperties = { width: "100%", minWidth: 0, padding: "10px 8px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", font: "inherit", fontSize: 16, textAlign: "center", fontVariantNumeric: "tabular-nums" };
-const btn: React.CSSProperties = { padding: "10px 14px", borderRadius: 10, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 600, cursor: "pointer", font: "inherit" };
+const btn: React.CSSProperties = { padding: "10px 14px", borderRadius: 999, border: "none", background: "#fff", color: "#000", fontWeight: 600, cursor: "pointer", font: "inherit" };
 const btn2: React.CSSProperties = { ...btn, background: "var(--bg-hover)", color: "var(--text)", border: "1px solid var(--border)" };
 
 async function post(body: object) {

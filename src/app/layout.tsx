@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Sans } from "next/font/google";
+import { Geist, Inter } from "next/font/google";
 import "./globals.css";
 
-// Fonte do painel: números largos e iguais (tabular), boa leitura em português no celular.
-const ui = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-ui", display: "swap" });
+// Texto: Inter (números tabulares); títulos e números grandes: Geist apertada (10/12/2026, referência Framer).
+const ui = Inter({ subsets: ["latin"], variable: "--font-ui", display: "swap" });
+const display = Geist({ subsets: ["latin"], variable: "--font-display", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Secretária Eletrônica",
@@ -14,11 +15,11 @@ export const metadata: Metadata = {
 };
 
 // viewportFit "cover": o iPhone passa a informar o entalhe e a barra de baixo (env(safe-area-inset-*)).
-export const viewport: Viewport = { themeColor: "#0d0d1a", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#090909", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={ui.variable}>
+    <html lang="pt-BR" className={`${ui.variable} ${display.variable}`}>
       <body>{children}</body>
     </html>
   );

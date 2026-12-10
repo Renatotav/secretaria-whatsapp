@@ -116,7 +116,7 @@ function Painel({ d, recarregar }: { d: Dados; recarregar: () => void }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap" }}>
           <div style={{ display: "grid", gap: 6 }}>
             <span style={muted}>Peso {ult ? `em ${dia(ult.at)}` : ""}</span>
-            <span style={big}>{n(pesoAnim, 1)}<span style={{ fontSize: "0.45em", fontWeight: 600, color: "var(--text-muted)", marginLeft: 4 }}>kg</span></span>
+            <span className="display" style={big}>{n(pesoAnim, 1)}<span style={{ fontSize: "0.45em", fontWeight: 600, color: "var(--text-muted)", marginLeft: 4 }}>kg</span></span>
           </div>
           <div style={{ display: "grid", gap: 2, textAlign: "right" }}>
             {d.pesos.length > 1 && <strong style={{ fontSize: 22, color: perdeu > 0 ? "var(--success)" : "var(--warning)", fontVariantNumeric: "tabular-nums" }}>{perdeu > 0 ? "↓ " : "↑ "}{n(Math.abs(perdeu), 1)} kg</strong>}
@@ -384,7 +384,7 @@ function Relogio() {
   }, []);
   if (!st) return null;
   const input: React.CSSProperties = { width: "100%", padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", font: "inherit" };
-  const btn: React.CSSProperties = { padding: "8px 14px", borderRadius: 8, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 600, cursor: "pointer", font: "inherit" };
+  const btn: React.CSSProperties = { padding: "8px 14px", borderRadius: 999, border: "none", background: "#fff", color: "#000", fontWeight: 600, cursor: "pointer", font: "inherit" };
   return (
     <div style={{ ...card, display: "grid", gap: 10 }}>
       <h2 style={{ fontSize: 15, fontWeight: 600 }}>⌚ Relógio (Strava)</h2>
@@ -483,7 +483,7 @@ function RegistrarPeso({ ultimo, recarregar }: { ultimo: number | null; recarreg
         <button type="button" aria-label="Mais 0,1 kg" style={botao} onClick={() => passo(0.1)}>+</button>
       </div>
       <button type="button" disabled={ocupado} onClick={salvar}
-        style={{ width: "100%", maxWidth: 420, justifySelf: "center", height: 46, borderRadius: 10, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 600, fontSize: 15, cursor: "pointer", font: "inherit", opacity: ocupado ? 0.6 : 1 }}>
+        style={{ width: "100%", maxWidth: 420, justifySelf: "center", height: 46, borderRadius: 999, border: "none", background: "#fff", color: "#000", fontWeight: 600, fontSize: 15, cursor: "pointer", font: "inherit", opacity: ocupado ? 0.6 : 1 }}>
         {ocupado ? "Salvando…" : "Anotar peso"}
       </button>
       {msg && <span style={{ fontSize: 13, color: msg.startsWith("✅") ? "var(--success)" : "var(--danger)" }}>{msg}</span>}
@@ -511,7 +511,7 @@ function RegistrarComida({ recarregar }: { recarregar: () => void }) {
       <textarea value={t} onChange={(e) => setT(e.target.value)} rows={3} aria-label="O que você comeu"
         placeholder={"Ex.: almoço: 200 g de arroz e 160 g de frango\nou o dia inteiro, ou uma receita: comi cuscuz"} />
       <button type="button" disabled={ocupado || t.trim().length < 3} onClick={enviar}
-        style={{ justifySelf: "start", height: 42, padding: "0 16px", borderRadius: 10, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 600, cursor: "pointer", font: "inherit" }}>
+        style={{ justifySelf: "start", height: 42, padding: "0 16px", borderRadius: 999, border: "none", background: "#fff", color: "#000", fontWeight: 600, cursor: "pointer", font: "inherit" }}>
         {ocupado ? "Anotando…" : "Anotar"}
       </button>
       {msg && <span style={{ fontSize: 13 }}>{msg}</span>}

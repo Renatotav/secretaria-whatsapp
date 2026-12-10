@@ -155,7 +155,7 @@ export function AskBox({ links }: { links: Links }) {
         style={{ display: "flex", gap: 8 }}
       >
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ex.: quantos de MNI eu fechei em setembro?" style={{ flex: 1, minWidth: 0 }} />
-        <button type="submit" disabled={carregando} style={{ background: "var(--accent)", color: "#fff", border: 0, borderRadius: 8, padding: "0 14px", cursor: "pointer" }}>
+        <button type="submit" disabled={carregando} style={{ background: "#fff", color: "#000", border: 0, borderRadius: 999, padding: "0 14px", cursor: "pointer" }}>
           {carregando ? "…" : "Perguntar"}
         </button>
       </form>

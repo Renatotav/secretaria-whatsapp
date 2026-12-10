@@ -114,7 +114,7 @@ function Painel({ d }: { d: Dados }) {
               <AnelBateria pct={pct} cor={corPct} />
               <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
                 <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--text-muted)" }}>Dá para rodar</span>
-                <span style={{ fontSize: "clamp(40px, 12vw, 56px)", fontWeight: 700, lineHeight: 1, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>~{n(kmAnim)}<span style={{ fontSize: 18, color: "var(--text-muted)", fontWeight: 500 }}> km</span></span>
+                <span className="display" style={{ fontSize: "clamp(40px, 12vw, 56px)", fontWeight: 700, lineHeight: 1, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>~{n(kmAnim)}<span style={{ fontSize: 18, color: "var(--text-muted)", fontWeight: 500 }}> km</span></span>
                 <span style={{ fontSize: 13, color: "var(--text-muted)" }}>de {n(d.rangeKm)} km com a bateria cheia</span>
               </div>
             </div>

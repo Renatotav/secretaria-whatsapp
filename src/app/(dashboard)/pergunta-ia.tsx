@@ -74,7 +74,7 @@ export function PerguntaIA({ aba, exemplos, grafico, titulo = "💬 Pergunte", a
         <input id={`pergunta-${aba}${grafico ? "-g" : ""}`} autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} placeholder="Escreva sua pergunta…" aria-label="Pergunta"
           style={{ flex: 1, minWidth: 0, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 8, padding: "9px 10px", color: "var(--text)", font: "inherit", fontSize: 14 }} />
         <button type="submit" disabled={carregando || q.trim().length < 3}
-          style={{ background: "var(--accent)", color: "#fff", border: 0, borderRadius: 8, padding: "0 14px", fontWeight: 600, cursor: "pointer", opacity: carregando || q.trim().length < 3 ? 0.5 : 1 }}>
+          style={{ background: "#fff", color: "#000", border: 0, borderRadius: 999, padding: "0 14px", fontWeight: 600, cursor: "pointer", opacity: carregando || q.trim().length < 3 ? 0.5 : 1 }}>
           {carregando ? "…" : "Perguntar"}
         </button>
       </form>

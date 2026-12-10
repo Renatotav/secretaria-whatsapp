@@ -400,7 +400,7 @@ export default function FinancePage() {
             <Link href={`/finance/xray?month=${month}`} className="btn-secondary" style={{ fontSize: 12, padding: "6px 12px" }}>
               🔍 Raio-X
             </Link>
-            <button className="btn-primary" style={{ fontSize: 12, padding: "6px 12px", background: "var(--accent)" }} onClick={() => setShowInsights(true)}>
+            <button className="btn-primary" style={{ fontSize: 12, padding: "6px 12px" }} onClick={() => setShowInsights(true)}>
               ✨ Insights IA
             </button>
             <OlhoValores />
@@ -456,7 +456,7 @@ export default function FinancePage() {
         {/* Resultado do mês em destaque; entrou/saiu e o saldo acumulado logo abaixo */}
         <div className="surge" style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 16, padding: "18px 18px 16px", marginBottom: 20, display: "grid", gap: 6 }}>
           <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Resultado do mês</p>
-          <p style={{ fontSize: "clamp(34px, 10vw, 44px)", fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1.05, fontVariantNumeric: "tabular-nums", color: monthBalance >= 0 ? "var(--success)" : "var(--danger)" }}>
+          <p className="display" style={{ fontSize: "clamp(34px, 10vw, 44px)", fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1.05, fontVariantNumeric: "tabular-nums", color: monthBalance >= 0 ? "var(--success)" : "var(--danger)" }}>
             {monthBalance >= 0 ? "+" : ""}{formatMoney(saldoAnim)}
           </p>
           <p style={{ fontSize: 13, color: "var(--text-muted)" }}>{monthBalance >= 0 ? "Entrou mais do que saiu." : "Saiu mais do que entrou."}</p>
@@ -1249,7 +1249,7 @@ function LivreParaGastar() {
   return (
     <div className="surge" style={{ background: "var(--bg-card)", border: `1px solid ${neg ? "var(--warning)" : "var(--accent-border)"}`, borderRadius: 16, padding: "18px 18px 16px", marginBottom: 14, display: "grid", gap: 8 }}>
       <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--text-muted)" }}>Livre para gastar até {ate}</p>
-      <p style={{ fontSize: "clamp(40px, 12vw, 56px)", fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1, fontVariantNumeric: "tabular-nums", color: neg ? "var(--warning)" : "var(--text)" }}>{neg ? "−" : ""}{formatMoney(Math.abs(valor))}</p>
+      <p className="display" style={{ fontSize: "clamp(40px, 12vw, 56px)", fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1, fontVariantNumeric: "tabular-nums", color: neg ? "var(--warning)" : "var(--text)" }}>{neg ? "−" : ""}{formatMoney(Math.abs(valor))}</p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {!neg && (
           <span style={{ fontSize: 13, fontWeight: 600, padding: "4px 10px", borderRadius: 999, color: "var(--success)", background: "color-mix(in srgb, currentColor 12%, transparent)", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)" }}>

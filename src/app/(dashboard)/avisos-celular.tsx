@@ -83,7 +83,7 @@ export function AvisosCelular() {
           </span>
         </span>
       </div>
-      {estado === "desligado" && <button type="button" disabled={ocupado} onClick={ligar} style={{ ...btn, background: "var(--accent)", color: "#fff" }}>{ocupado ? "Ligando…" : "Ligar avisos"}</button>}
+      {estado === "desligado" && <button type="button" disabled={ocupado} onClick={ligar} style={{ ...btn, background: "#fff", color: "#000" }}>{ocupado ? "Ligando…" : "Ligar avisos"}</button>}
       {ligado && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button type="button" onClick={testar} style={{ ...btn, background: "var(--bg-hover)", color: "var(--text)" }}>Mandar teste</button>

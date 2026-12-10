@@ -384,10 +384,10 @@ export default function ConversationsPage() {
               style={{
                 width: "100%",
                 padding: "10px",
-                background: "var(--accent)",
-                color: "#fff",
+                background: "#fff",
+                color: "#000",
                 border: "none",
-                borderRadius: 6,
+                borderRadius: 999,
                 fontWeight: 600,
                 cursor: "pointer",
               }}

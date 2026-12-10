@@ -30,16 +30,17 @@ seguir este arquivo: aqui é **refinamento**, não redesign.
 
 ## Tokens (`src/app/globals.css`, `:root`)
 
-Tema escuro (`color-scheme: dark`).
+Tema escuro (`color-scheme: dark`). Desde 10/12/2026, inspirado na Framer: preto quase puro, cinzas neutros
+(sem roxo), hierarquia por **degrau de superfície** (fundo → cartão → hover), não por cor.
 
 | Papel | Token | Valor |
 |---|---|---|
-| Fundo da página | `--bg` | `#0d0d1a` |
-| Cartão | `--bg-card` | `#13131f` |
-| Hover | `--bg-hover` | `#1a1a2e` |
-| Borda | `--border` / `--border-light` | `#2a2a3d` / `#1e1e30` |
-| Texto | `--text` / `--text-muted` / `--text-dim` | `#e8e8f0` / `#a3a3c2` / `#8b8bab` (clareados em 28/10 para ler no sol) |
-| Destaque (marca) | `--accent` (+ `-dim`, `-border`, `-hover`) | `#7c6dff` |
+| Fundo da página | `--bg` | `#090909` |
+| Cartão | `--bg-card` | `#141414` |
+| Hover / selecionado | `--bg-hover` | `#1c1c1c` |
+| Borda | `--border` / `--border-light` | `#262626` / `#1a1a1a` |
+| Texto | `--text` / `--text-muted` / `--text-dim` | `#ffffff` / `#a3a3a3` / `#8c8c8c` (claros para ler no sol) |
+| Sinal (link, foco, seleção) | `--accent` (+ `-dim`, `-border`, `-hover`) | `#0099ff` — nunca fundo de botão |
 | Sucesso / aviso / perigo | `--success` / `--warning` / `--danger` | `#4ade80` / `#fb923c` / `#f87171` |
 | Urgência | `--urgency-critical/high/normal/low` | vermelho / laranja / verde-água / cinza |
 | Chamados | `--ticket-open/resolved/escalated/pending` | laranja / verde / vermelho / lilás |
@@ -73,7 +74,10 @@ Use sempre os tokens; cor nova só se virar token.
 
 ## Letra
 
-- IBM Plex Sans (carregada em `src/app/layout.tsx`), números tabulares. Título da tela: 22 px negrito, igual em todas (regra no `globals.css`).
+- Texto: Inter (`--font-ui`, com `cv11`/`ss03`), números tabulares. Títulos (h1/h2/h3) e o número grande do topo:
+  Geist (`--font-display`), peso 600, letras apertadas (h1 30 px, −0.045em; número grande com a classe `.display`, −0.06em).
+- Botões em pílula. Principal = **branco com letra preta** (`.btn-primary`); secundário = cinza do cartão (`.btn-ghost`).
+  Selecionado (aba, menu) = superfície um degrau acima + texto branco, não azul.
 - Campo de texto no celular (toque): 16 px no mínimo (regra `pointer: coarse` no `globals.css`). Abaixo disso o
   iPhone dá zoom ao tocar e a tela fica cortada dos lados (visto no iPhone do personal, 27/11).
 

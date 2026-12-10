@@ -2,22 +2,22 @@
 
 :root {
   /* Base */
-  --bg: #0d0d1a;
-  --bg-card: #13131f;
-  --bg-hover: #1a1a2e;
-  --border: #2a2a3d;
-  --border-light: #1e1e30;
+  --bg: #090909;
+  --bg-card: #141414;
+  --bg-hover: #1c1c1c;
+  --border: #262626;
+  --border-light: #1a1a1a;
 
   /* Text */
-  --text: #e8e8f0;
-  --text-muted: #a3a3c2;
-  --text-dim: #8b8bab;
+  --text: #ffffff;
+  --text-muted: #a3a3a3;
+  --text-dim: #8c8c8c;
 
   /* Accent */
-  --accent: #7c6dff;
-  --accent-dim: rgba(124, 109, 255, 0.12);
-  --accent-border: rgba(124, 109, 255, 0.3);
-  --accent-hover: #9585ff;
+  --accent: #0099ff;
+  --accent-dim: rgba(0, 153, 255, 0.14);
+  --accent-border: rgba(0, 153, 255, 0.35);
+  --accent-hover: #33adff;
 
   /* Status */
   --success: #4ade80;
@@ -31,8 +31,8 @@
   --urgency-high-dim: rgba(251, 146, 60, 0.1);
   --urgency-normal: #2DD4BF;
   --urgency-normal-dim: rgba(45, 212, 191, 0.09);
-  --urgency-low: #7A7A9C;
-  --urgency-low-dim: rgba(122, 122, 156, 0.1);
+  --urgency-low: #8c8c8c;
+  --urgency-low-dim: rgba(140, 140, 140, 0.1);
 
   /* Ticket status */
   --ticket-open: #FB923C;
@@ -61,9 +61,11 @@ body {
   color: var(--text);
   font-family: var(--font-ui), system-ui, -apple-system, sans-serif;
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "cv11", "ss03";
   -webkit-font-smoothing: antialiased;
   font-size: 14px;
   line-height: 1.5;
+  letter-spacing: -0.01em;
 }
 
 ::-webkit-scrollbar {
@@ -97,7 +99,7 @@ body {
 .badge-low {
   background: var(--urgency-low-dim);
   color: var(--urgency-low);
-  border: 1px solid rgba(122, 122, 156, 0.2);
+  border: 1px solid rgba(140, 140, 140, 0.2);
 }
 
 /* Ticket status badges */
@@ -117,11 +119,11 @@ body {
 input,
 textarea,
 select {
-  background: var(--bg);
+  background: var(--bg-card);
   border: 1px solid var(--border);
   color: var(--text);
-  border-radius: 8px;
-  padding: 8px 12px;
+  border-radius: 10px;
+  padding: 9px 14px;
   font-size: 14px;
   width: 100%;
   outline: none;
@@ -131,6 +133,7 @@ input:focus,
 textarea:focus,
 select:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-dim);
 }
 /* O ícone nativo de calendário (input date/month) some com filtro em algumas
    telas/zooms (vira um "borrão" branco). Em vez de tentar recolorir o ícone
@@ -141,7 +144,7 @@ input[type="month"] {
   padding-right: 34px;
   background-repeat: no-repeat;
   background-position: right 10px center;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237a7a9c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cline x1='16' y1='2' x2='16' y2='6'/%3E%3Cline x1='8' y1='2' x2='8' y2='6'/%3E%3Cline x1='3' y1='10' x2='21' y2='10'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238c8c8c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cline x1='16' y1='2' x2='16' y2='6'/%3E%3Cline x1='8' y1='2' x2='8' y2='6'/%3E%3Cline x1='3' y1='10' x2='21' y2='10'/%3E%3C/svg%3E");
 }
 input[type="date"]::-webkit-calendar-picker-indicator,
 input[type="month"]::-webkit-calendar-picker-indicator {
@@ -162,23 +165,24 @@ textarea::placeholder {
 button {
   cursor: pointer;
   border: none;
-  border-radius: 8px;
-  padding: 8px 16px;
+  border-radius: 999px;
+  padding: 9px 16px;
   font-size: 14px;
   font-weight: 500;
   transition: all 0.15s;
 }
 .btn-primary {
-  background: var(--accent);
-  color: white;
+  background: #ffffff;
+  color: #000000;
 }
 .btn-primary:hover {
-  background: var(--accent-hover);
+  background: #e6e6e6;
 }
+button:active, .btn-primary:active, .btn-ghost:active { transform: scale(0.97); }
 .btn-ghost {
-  background: transparent;
-  color: var(--text-muted);
-  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  border: 1px solid transparent;
 }
 .btn-ghost:hover {
   background: var(--bg-hover);
@@ -310,8 +314,10 @@ button {
 @media (prefers-reduced-motion: reduce) { .cfg-chevron { transition: none; } }
 
 /* Títulos das telas iguais em todas as abas (antes cada uma tinha 15, 16 ou 20 px). */
-h1 { font-size: 22px !important; font-weight: 700 !important; letter-spacing: -0.015em; line-height: 1.2; }
-h2 { letter-spacing: -0.005em; }
+h1 { font-family: var(--font-display), var(--font-ui), sans-serif; font-size: 30px !important; font-weight: 600 !important; letter-spacing: -0.045em; line-height: 1.05; text-wrap: balance; }
+h2, h3 { font-family: var(--font-display), var(--font-ui), sans-serif; letter-spacing: -0.03em; }
+/* Número que importa no topo da tela: letra de título, bem apertada (estilo cartaz). */
+.display { font-family: var(--font-display), var(--font-ui), sans-serif; font-weight: 600 !important; letter-spacing: -0.06em !important; }
 ::selection { background: var(--accent-dim); color: var(--text); }
 
 /* Casca do painel: no computador, barra lateral; no celular, abas embaixo (a lateral some). */
@@ -323,7 +329,7 @@ h2 { letter-spacing: -0.005em; }
   .side-nav { display: none !important; }
   .tab-bar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); flex-shrink: 0; background: var(--bg-card); border-top: 1px solid var(--border); padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px)); }
   .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; font-size: 11px; color: var(--text-muted); text-decoration: none; border-radius: 10px; }
-  .tab.ativo { color: var(--accent); font-weight: 600; background: var(--accent-dim); }
+  .tab.ativo { color: var(--text); font-weight: 600; background: var(--bg-hover); }
   .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 }
 
@@ -333,7 +339,7 @@ h2 { letter-spacing: -0.005em; }
 @media (max-width: 760px) { .fin-tools { flex-basis: 100%; justify-content: flex-start; } }
 
 /* Folha "💬 Pergunte a este gráfico": sobe de baixo no celular, centralizada no computador. */
-.pg-fundo { position: fixed; inset: 0; z-index: 60; background: rgba(5, 5, 12, 0.6); display: flex; align-items: flex-end; justify-content: center; }
+.pg-fundo { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.65); display: flex; align-items: flex-end; justify-content: center; }
 .pg-folha { width: 100%; max-width: 560px; max-height: 85vh; overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-bottom: 0; border-radius: 16px 16px 0 0; padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px)); }
 @media (min-width: 761px) { .pg-fundo { align-items: center; } .pg-folha { border-bottom: 1px solid var(--border); border-radius: 16px; } }
 
