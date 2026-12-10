@@ -38,6 +38,7 @@ Tema escuro (`color-scheme: dark`). Desde 10/12/2026, inspirado na Framer: preto
 | Fundo da página | `--bg` | `#090909` |
 | Cartão | `--bg-card` | `#141414` |
 | Hover / selecionado | `--bg-hover` | `#1c1c1c` |
+| Cartão principal da tela (só um por tela) | `--bg-featured` | `#0f2545` azul-marinho (ideia da Stripe, 10/12) |
 | Borda | `--border` / `--border-light` | `#262626` / `#1a1a1a` |
 | Texto | `--text` / `--text-muted` / `--text-dim` | `#ffffff` / `#a3a3a3` / `#8c8c8c` (claros para ler no sol) |
 | Sinal (link, foco, seleção) | `--accent` (+ `-dim`, `-border`, `-hover`) | `#0099ff` — nunca fundo de botão |
@@ -83,6 +84,8 @@ Use sempre os tokens; cor nova só se virar token.
   iPhone dá zoom ao tocar e a tela fica cortada dos lados (visto no iPhone do personal, 27/11).
 
 ## Formatos
+
+- Valores menores (cartõezinhos, lançamentos): peso 500, letras −0.02em, tabulares (como extrato). Só o número grande do topo é grosso.
 
 - Dinheiro `R$ 1.234,56`, data `dd/mm/aaaa`, hora `14h30` — sempre pt-BR.
 - Valor em R$ no painel sempre por `brl` (`src/lib/format.ts`) ou `formatMoney`, nunca `toLocaleString` solto:

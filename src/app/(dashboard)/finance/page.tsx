@@ -464,15 +464,15 @@ export default function FinancePage() {
             {/* "De onde veio?": tocar mostra os lançamentos que somam o valor */}
             <button type="button" onClick={() => verLancamentos("income")} title="Ver os lançamentos que somam isso" style={{ textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer", background: "var(--bg-hover)", border: "1px solid transparent", borderRadius: 12, padding: "10px 12px" }}>
               <p style={{ fontSize: 12, color: "var(--text-muted)" }}>Entrou · ver de onde ›</p>
-              <p style={{ fontSize: 18, fontWeight: 600, color: "var(--success)", fontVariantNumeric: "tabular-nums" }}>{formatMoney(entrouAnim)}</p>
+              <p style={{ fontSize: 18, fontWeight: 500, letterSpacing: "-0.02em", color: "var(--success)", fontVariantNumeric: "tabular-nums" }}>{formatMoney(entrouAnim)}</p>
             </button>
             <button type="button" onClick={() => verLancamentos("expense")} title="Ver os lançamentos que somam isso" style={{ textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer", background: "var(--bg-hover)", border: "1px solid transparent", borderRadius: 12, padding: "10px 12px" }}>
               <p style={{ fontSize: 12, color: "var(--text-muted)" }}>Saiu · ver de onde ›</p>
-              <p style={{ fontSize: 18, fontWeight: 600, color: "var(--danger)", fontVariantNumeric: "tabular-nums" }}>{formatMoney(saiuAnim)}</p>
+              <p style={{ fontSize: 18, fontWeight: 500, letterSpacing: "-0.02em", color: "var(--danger)", fontVariantNumeric: "tabular-nums" }}>{formatMoney(saiuAnim)}</p>
             </button>
             <div style={{ background: "var(--bg-hover)", borderRadius: 12, padding: "10px 12px" }}>
               <p style={{ fontSize: 12, color: "var(--text-muted)" }}>Saldo acumulado</p>
-              <p style={{ fontSize: 18, fontWeight: 600, color: accumulatedBalance >= 0 ? "var(--accent)" : "var(--danger)" }}>{formatMoney(accumulatedBalance)}</p>
+              <p style={{ fontSize: 18, fontWeight: 500, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", color: accumulatedBalance >= 0 ? "var(--accent)" : "var(--danger)" }}>{formatMoney(accumulatedBalance)}</p>
             </div>
           </div>
         </div>
@@ -1247,7 +1247,7 @@ function LivreParaGastar() {
   const neg = d.livre < 0;
   const ate = new Date(d.ate).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
   return (
-    <div className="surge" style={{ background: "var(--bg-card)", border: `1px solid ${neg ? "var(--warning)" : "var(--accent-border)"}`, borderRadius: 16, padding: "18px 18px 16px", marginBottom: 14, display: "grid", gap: 8 }}>
+    <div className="surge" style={{ background: "var(--bg-featured)", border: `1px solid ${neg ? "var(--warning)" : "var(--accent-border)"}`, borderRadius: 16, padding: "18px 18px 16px", marginBottom: 14, display: "grid", gap: 8 }}>
       <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--text-muted)" }}>Livre para gastar até {ate}</p>
       <p className="display" style={{ fontSize: "clamp(40px, 12vw, 56px)", fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1, fontVariantNumeric: "tabular-nums", color: neg ? "var(--warning)" : "var(--text)" }}>{neg ? "−" : ""}{formatMoney(Math.abs(valor))}</p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>

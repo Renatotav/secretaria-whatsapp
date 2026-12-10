@@ -5,6 +5,7 @@
   --bg: #090909;
   --bg-card: #141414;
   --bg-hover: #1c1c1c;
+  --bg-featured: #0f2545; /* cartão principal da tela (azul-marinho, ideia da Stripe) */
   --border: #262626;
   --border-light: #1a1a1a;
 
@@ -214,7 +215,7 @@ button:active, .btn-primary:active, .btn-ghost:active { transform: scale(0.97); 
 }
 .entries-table tr.entry-row td { padding: 0 !important; max-width: none !important; }
 .entries-table td.c-desc { grid-area: desc; color: var(--text) !important; font-weight: 600; font-size: 14px; }
-.entries-table td.c-val { grid-area: val; font-size: 15px; }
+.entries-table td.c-val { grid-area: val; font-size: 15px; font-weight: 500 !important; letter-spacing: -0.02em; }
 .entries-table td.c-cat { grid-area: cat; }
 .entries-table td.c-status { grid-area: status; text-align: right; }
 .entries-table td.c-date { grid-area: date; color: var(--text-muted); font-size: 12px; }
