@@ -75,7 +75,7 @@ Use sempre os tokens; cor nova só se virar token.
 ## Letra
 
 - Texto: Inter (`--font-ui`, com `cv11`/`ss03`), números tabulares. Títulos (h1/h2/h3) e o número grande do topo:
-  Geist (`--font-display`), peso 600, letras apertadas (h1 30 px, −0.045em; número grande com a classe `.display`, −0.06em).
+  Geist (`--font-display`), peso 600, letras apertadas (h1 30 px, −0.045em; número grande com a classe `.display`, −0.045em).
 - Botões em pílula. Principal = **branco com letra preta** (`.btn-primary`); secundário = cinza do cartão (`.btn-ghost`).
   Selecionado (aba, menu) = superfície um degrau acima + texto branco, não azul.
 - Campo de texto no celular (toque): 16 px no mínimo (regra `pointer: coarse` no `globals.css`). Abaixo disso o

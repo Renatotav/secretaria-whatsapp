@@ -179,6 +179,8 @@ button {
   background: #e6e6e6;
 }
 button:active, .btn-primary:active, .btn-ghost:active { transform: scale(0.97); }
+.btn-secondary { display: inline-flex; align-items: center; border-radius: 999px; background: var(--bg-card); color: var(--text); text-decoration: none; font-weight: 500; }
+.btn-secondary:hover { background: var(--bg-hover); }
 .btn-ghost {
   background: var(--bg-card);
   color: var(--text);
@@ -317,7 +319,7 @@ button:active, .btn-primary:active, .btn-ghost:active { transform: scale(0.97); 
 h1 { font-family: var(--font-display), var(--font-ui), sans-serif; font-size: 30px !important; font-weight: 600 !important; letter-spacing: -0.045em; line-height: 1.05; text-wrap: balance; }
 h2, h3 { font-family: var(--font-display), var(--font-ui), sans-serif; letter-spacing: -0.03em; }
 /* Número que importa no topo da tela: letra de título, bem apertada (estilo cartaz). */
-.display { font-family: var(--font-display), var(--font-ui), sans-serif; font-weight: 600 !important; letter-spacing: -0.06em !important; }
+.display { font-family: var(--font-display), var(--font-ui), sans-serif; font-weight: 600 !important; letter-spacing: -0.045em !important; }
 ::selection { background: var(--accent-dim); color: var(--text); }
 
 /* Casca do painel: no computador, barra lateral; no celular, abas embaixo (a lateral some). */
