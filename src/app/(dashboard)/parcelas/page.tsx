@@ -5,12 +5,13 @@ import { useWidth } from "@/lib/use-width";
 import { PergunteGrafico } from "../pergunta-ia";
 import { brl } from "@/lib/format";
 
-type Aberta = { n: number; mes: string; valor: number };
+/** iof = parte do valor que é IOF (só assinatura mensal). */
+type Aberta = { n: number; mes: string; valor: number; iof?: number };
 type Serie = { nome: string; categoria: string; cartao: string; total: number; valor: number; proxima: number; proximaMes: string; faltam: number; restante: number; ultima: string; abertas: Aberta[]; /** Assinatura sem fim (cobra todo mês). */ fixa?: boolean };
 /** Já paga neste mês: não some, fica marcada. */
-type Paga = { nome: string; n: number; de: number; mes: string; valor: number; cartao: string; categoria: string };
+type Paga = { nome: string; n: number; de: number; mes: string; valor: number; iof?: number; cartao: string; categoria: string };
 /** total = o que falta pagar no mês; pago = o que já saiu. */
-type Mes = { mes: string; total: number; pago: number; itens: { nome: string; n: number; de: number; valor: number; ultima: boolean; meu: boolean; paga: boolean }[] };
+type Mes = { mes: string; total: number; pago: number; itens: { nome: string; n: number; de: number; valor: number; ultima: boolean; meu: boolean; paga: boolean; iof?: number }[] };
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 /** Assinatura mensal no formato de parcela: entra nos cartões e no gráfico, mas não no "falta pagar" (não tem fim). */
@@ -20,7 +21,7 @@ const limpaNome = (n: string) => n.replace(/\s*\(pedido[^)]*\)/, "").replace(/\s
 const card: React.CSSProperties = { background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: 14 };
 const muted: React.CSSProperties = { fontSize: 12, color: "var(--text-muted)" };
 
-type Assinatura = { nome: string; categoria: string; valor: number; proximoMes: string; meses: { mes: string; valor: number }[]; ultimo: { valor: number; mes: string } | null };
+type Assinatura = { nome: string; categoria: string; valor: number; proximoMes: string; meses: { mes: string; valor: number; iof: number }[]; ultimo: { valor: number; mes: string } | null };
 type Ordem = "acaba" | "valor" | "restante";
 
 /** Botão de filtro (toque liga/desliga). */
@@ -68,14 +69,14 @@ export default function ParcelasPage() {
       for (const p of s.abertas) {
         const x = m.get(p.mes) ?? { mes: p.mes, total: 0, pago: 0, itens: [] };
         x.total += p.valor;
-        x.itens.push({ nome: limpaNome(s.nome), n: p.n, de: s.total, valor: p.valor, ultima: !s.fixa && p.n === s.total, meu: !s.cartao, paga: false });
+        x.itens.push({ nome: limpaNome(s.nome), n: p.n, de: s.total, valor: p.valor, ultima: !s.fixa && p.n === s.total, meu: !s.cartao, paga: false, iof: p.iof });
         m.set(p.mes, x);
       }
     for (const p of pagas) {
       if ((cartao !== null && p.cartao !== cartao) || (categoria !== null && p.categoria !== categoria)) continue;
       const x = m.get(p.mes) ?? { mes: p.mes, total: 0, pago: 0, itens: [] };
       x.pago += p.valor;
-      x.itens.push({ nome: limpaNome(p.nome), n: p.n, de: p.de, valor: p.valor, ultima: p.de > 0 && p.n === p.de, meu: !p.cartao, paga: true });
+      x.itens.push({ nome: limpaNome(p.nome), n: p.n, de: p.de, valor: p.valor, ultima: p.de > 0 && p.n === p.de, meu: !p.cartao, paga: true, iof: p.iof });
       m.set(p.mes, x);
     }
     return [...m.values()].sort((a, b) => a.mes.localeCompare(b.mes)).slice(0, 12).map((x) => ({ ...x, total: Math.round(x.total * 100) / 100, itens: x.itens.sort((a, b) => Number(a.paga) - Number(b.paga) || b.valor - a.valor) }));
@@ -189,7 +190,7 @@ export default function ParcelasPage() {
                         </div>
                       </div>}
                       <div style={{ fontSize: 13 }}>
-                        {s.fixa ? <>Todo mês · próxima em <b>{mesCurto(s.proximaMes)}</b> <span style={muted}>({brl(s.valor * 12)} por ano)</span></> : <>Falta <b style={{ fontVariantNumeric: "tabular-nums" }}>{brl(s.restante)}</b> <span style={muted}>({s.faltam}x)</span></>}
+                        {s.fixa ? <>Todo mês · próxima em <b>{mesCurto(s.proximaMes)}</b> <span style={muted}>({brl(s.valor * 12)} por ano)</span>{!!s.abertas[0]?.iof && <div style={{ ...muted, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>Plano {brl(s.valor - s.abertas[0].iof)} + IOF {brl(s.abertas[0].iof)}</div>}</> : <>Falta <b style={{ fontVariantNumeric: "tabular-nums" }}>{brl(s.restante)}</b> <span style={muted}>({s.faltam}x)</span></>}
                       </div>
                     </div>
                   );
@@ -266,7 +267,7 @@ function Grafico({ meses, inicio }: { meses: Mes[]; inicio: number }) {
             {atual.itens.map((x, i) => (
               <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}>
                 <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                  {x.nome} <span style={muted}>{x.de ? `${x.n}/${x.de}` : "todo mês"}</span>
+                  {x.nome} <span style={muted}>{x.de ? `${x.n}/${x.de}` : x.iof ? `todo mês · IOF ${brl(x.iof)} incluso` : "todo mês"}</span>
                   {x.ultima && <span style={{ marginLeft: 6, fontSize: 11, color: "var(--success)", fontWeight: 600 }}>✓ última</span>}
                 </span>
                 <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", color: x.paga ? "var(--success)" : undefined }}>{x.paga && "✓ pago "}{brl(x.valor)}</span>

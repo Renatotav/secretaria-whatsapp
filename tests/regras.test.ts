@@ -1081,9 +1081,9 @@ test("Salário de dezembro nos próximos meses, a qualquer hora (09/12)", async 
 
 test("Assinaturas na aba Parcelas: soma o IOF, ignora parcelada e o que não vai cobrar mais (10/12)", async () => {
   const { assinaturasAtivas, assinaturasPagas } = await import("../src/lib/assinaturas");
-  const pg = (description: string, category: string, amount: number) => ({ description, category, subcategory: "", amount, date: new Date(2026, 11, 10), status: "paid" });
-  assert.deepEqual(assinaturasPagas([pg("CLAUDE", "Assinaturas", 116), pg("CLAUDE", "Impostos e taxas", 4), pg("MERCADO", "Alimentação", 50)], "2026-12"), [{ nome: "CLAUDE", valor: 120 }]);
-  const l = (description: string, category: string, amount: number, mes: number, status = "pending") => ({ description, category, subcategory: "", amount, date: new Date(2027, mes, 10), status });
+  const pg = (description: string, category: string, amount: number) => ({ description, category, subcategory: category === "Impostos e taxas" ? "IOF" : "", amount, date: new Date(2026, 11, 10), status: "paid" });
+  assert.deepEqual(assinaturasPagas([pg("CLAUDE", "Assinaturas", 116), pg("CLAUDE", "Impostos e taxas", 4), pg("MERCADO", "Alimentação", 50)], "2026-12"), [{ nome: "CLAUDE", valor: 120, iof: 4 }]);
+  const l = (description: string, category: string, amount: number, mes: number, status = "pending") => ({ description, category, subcategory: category === "Impostos e taxas" ? "IOF" : "", amount, date: new Date(2027, mes, 10), status });
   const r = assinaturasAtivas([
     l("CLAUDE", "Assinaturas", 116, 0, "paid"), l("CLAUDE", "Impostos e taxas", 4, 0, "paid"),
     ...[1, 2].flatMap((m) => [l("CLAUDE (previsto)", "Assinaturas", 115, m), l("CLAUDE (previsto)", "Impostos e taxas", 4, m)]),
@@ -1092,7 +1092,7 @@ test("Assinaturas na aba Parcelas: soma o IOF, ignora parcelada e o que não vai
     l("SPOTIFY", "Assinaturas", 24, 0, "paid"), l("Geladeira", "Compras", 900, 1), l("Geladeira", "Compras", 900, 2),
   ]);
   assert.deepEqual(r, [
-    { nome: "Aluguel", categoria: "Moradia", valor: 1000, proximoMes: "2027-02", meses: [{ mes: "2027-02", valor: 1000 }, { mes: "2027-03", valor: 1000 }], ultimo: null },
-    { nome: "CLAUDE", categoria: "Assinaturas", valor: 119, proximoMes: "2027-02", meses: [{ mes: "2027-02", valor: 119 }, { mes: "2027-03", valor: 119 }], ultimo: { valor: 120, mes: "2027-01" } },
+    { nome: "Aluguel", categoria: "Moradia", valor: 1000, proximoMes: "2027-02", meses: [{ mes: "2027-02", valor: 1000, iof: 0 }, { mes: "2027-03", valor: 1000, iof: 0 }], ultimo: null },
+    { nome: "CLAUDE", categoria: "Assinaturas", valor: 119, proximoMes: "2027-02", meses: [{ mes: "2027-02", valor: 119, iof: 4 }, { mes: "2027-03", valor: 119, iof: 4 }], ultimo: { valor: 120, mes: "2027-01" } },
   ]);
 });
