@@ -4,7 +4,7 @@ import { isAuthenticated } from "@/lib/auth";
 import { CAN_CLOSE_WHERE, upsertWorkTicket, workProductivity, workStats } from "@/lib/work";
 import { alertsFor } from "@/lib/work-sla";
 import { getSituations, setSituation } from "@/lib/work-situations";
-import { normalizeTicketId } from "@/lib/work-privacy";
+import { maskPersonalData, normalizeTicketId } from "@/lib/work-privacy";
 
 // Painel "Trabalho" (protegido pelo login do painel).
 export async function GET(request: Request) {
@@ -48,6 +48,12 @@ export async function POST(request: Request) {
     // Situação ("com quem está a bola") e ajustes manuais do prazo.
     if (body?.action === "situation") {
       await setSituation(String(body.ticketId || ""), String(body.situation || ""));
+      return NextResponse.json({ ok: true });
+    }
+    if (body?.action === "notes") {
+      const notes = maskPersonalData(String(body.notes ?? "").trim());
+      if (notes.length > 8000) throw new Error("Anotação muito grande (máximo 8.000 letras)");
+      await prisma.workTicket.update({ where: { ticketId: normalizeTicketId(String(body.ticketId || "")) }, data: { notes } });
       return NextResponse.json({ ok: true });
     }
     if (body?.action === "adjust") {

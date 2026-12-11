@@ -26,6 +26,7 @@ export type Ticket = {
   pausedMs?: number;
   attachments?: { id: string; caption: string }[];
   description: string;
+  notes?: string;
   source: string;
   updatedAt: string;
 };

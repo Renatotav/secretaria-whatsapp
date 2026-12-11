@@ -374,6 +374,8 @@ model WorkTicket {
   sheetStatus String    @default("")
   /// Artigo da base de conhecimento (Problema · Causa · Solução), escrito pela IA a partir da resolução
   kbArticle   String    @default("")
+  /// Anotações livres dele no painel (CPF mascarado). Nenhuma importação mexe aqui.
+  notes       String    @default("")
   /// "painel", "extensao", "whatsapp" ou "escala" (importado do sistema de escala, só leitura).
   source      String    @default("painel")
   resolvedAt  DateTime?

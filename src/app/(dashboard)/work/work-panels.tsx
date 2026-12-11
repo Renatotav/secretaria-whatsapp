@@ -8,6 +8,26 @@ import { type Situation } from "@/lib/work-sla";
 import { TicketLink } from "./work-ui";
 import type { Links, Ticket } from "./work-ui";
 
+/** Anotações livres do chamado. O texto fica no campo até gravar. */
+export function NotesField({ notes, onSave }: { notes: string; onSave: (notes: string) => void }) {
+  const [v, setV] = useState(notes);
+  const mudou = v.trim() !== notes;
+  return (
+    <div style={{ display: "grid", gap: 6, justifyItems: "end" }}>
+      <textarea
+        aria-label="Anotações do chamado"
+        placeholder="📝 Anotações (livre)"
+        value={v}
+        maxLength={8000}
+        rows={Math.min(8, Math.max(2, v.split("\n").length))}
+        onChange={(e) => setV(e.target.value)}
+        style={{ width: "100%", fontSize: 13, resize: "vertical" }}
+      />
+      {mudou && <button type="button" className="btn-primary" style={{ fontSize: 12, padding: "4px 12px" }} onClick={() => onSave(v)}>Salvar anotação</button>}
+    </div>
+  );
+}
+
 /** "⚙️ prazo": recebido em (de quando conta) e prazo em dias só deste chamado. */
 export function AdjustPrazo({ t, onSave }: { t: Ticket; onSave: (d: { receivedAt: string; slaOverride: string }) => void }) {
   const toDay = (v?: string | null) => (v ? new Date(new Date(v).getTime() - 3 * 3600_000).toISOString().slice(0, 10) : "");

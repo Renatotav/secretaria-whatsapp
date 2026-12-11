@@ -7,7 +7,7 @@ import { ClosePill, EMPTY, RedmineLinks, STATUS, TicketBadges, TicketLink, prior
 import type { Count, Links, Stats, Ticket } from "./work-ui";
 import { ProductivityChart } from "./ProductivityChart";
 import type { Prod } from "./ProductivityChart";
-import { AdjustPrazo, ContactsList, FilterCard, SituationsEditor, SnippetsEditor } from "./work-panels";
+import { AdjustPrazo, ContactsList, FilterCard, NotesField, SituationsEditor, SnippetsEditor } from "./work-panels";
 
 /**
  * Central do Atendente PJe — chamados do trabalho. A descrição é gravada com
@@ -440,6 +440,7 @@ export default function WorkPage() {
                 <div style={{ whiteSpace: "pre-wrap", marginTop: 4 }}>{t.description}</div>
               </details>
             )}
+            <NotesField key={t.notes ?? ""} notes={t.notes ?? ""} onSave={(notes) => postAction({ action: "notes", ticketId: t.ticketId, notes })} />
             {(t.status === "aberto" || t.status === "pendente") && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 12 }}>
                 <select
