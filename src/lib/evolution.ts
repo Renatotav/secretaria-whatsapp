@@ -282,3 +282,32 @@ export async function fetchAllGroups(
   }
 }
 
+
+/** Estado da conexão do WhatsApp: "open", "connecting", "close"… */
+export async function instanceState(evolutionUrl: string, evolutionApiKey: string, instanceId: string): Promise<string> {
+  const response = await evolutionFetch(`${evolutionUrl.replace(/\/$/, "")}/instance/connectionState/${encodeURIComponent(instanceId)}`, { headers: { apikey: evolutionApiKey } });
+  const data = await response.json();
+  return String(data?.instance?.state ?? data?.state ?? "");
+}
+
+/**
+ * Pede uma conexão nova: código de pareamento (digitado no próprio celular, em
+ * "Conectar com número de telefone") e o QR. Se a Evolution travar sem devolver
+ * nenhum dos dois, reinicia a instância e pede de novo (12/12/2026).
+ */
+export async function connectInstance(evolutionUrl: string, evolutionApiKey: string, instanceId: string, phone: string): Promise<{ pairingCode: string | null; qr: string | null }> {
+  const base = evolutionUrl.replace(/\/$/, "");
+  const numero = phone.replace(/\D/g, "");
+  const pedir = async () => {
+    const r = await evolutionFetch(`${base}/instance/connect/${encodeURIComponent(instanceId)}${numero ? `?number=${numero}` : ""}`, { headers: { apikey: evolutionApiKey } });
+    const d = await r.json();
+    return { pairingCode: typeof d?.pairingCode === "string" ? d.pairingCode : null, qr: typeof d?.base64 === "string" ? d.base64 : null };
+  };
+  let res = await pedir();
+  if (!res.pairingCode && !res.qr) {
+    await fetch(`${base}/instance/restart/${encodeURIComponent(instanceId)}`, { method: "POST", headers: { apikey: evolutionApiKey }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }).catch(() => null);
+    await new Promise((s) => setTimeout(s, 5000));
+    res = await pedir();
+  }
+  return res;
+}

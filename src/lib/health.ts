@@ -57,7 +57,7 @@ export async function checkWhatsapp(config: AgentConfig): Promise<void> {
   if (fails >= 2 && !alerted) {
     console.warn(`[saúde] WhatsApp fora (${state}) desde ${downSince}`);
     const { alexaFalar } = await import("./alexa");
-    await alexaFalar("Atenção: o WhatsApp da secretária desconectou. Abra o painel da Evolution e leia o QR code de novo.").catch(() => false);
+    await alexaFalar("Atenção: o WhatsApp da secretária desconectou. No app, vá em Mais, WhatsApp, Reconectar.").catch(() => false);
     alerted = true;
   }
   await setKv(KEY, { downSince, alerted, fails });
@@ -81,7 +81,7 @@ export async function healthItems(config: AgentConfig): Promise<HealthItem[]> {
   const wa = await whatsappState(config);
   itens.push(wa === "open"
     ? { nivel: "ok", titulo: "WhatsApp", detalhe: "conectado" }
-    : { nivel: "problema", titulo: "WhatsApp", detalhe: wa === "close" ? "desconectado — leia o QR code de novo em Instâncias" : wa === "connecting" ? "reconectando" : "a Evolution não respondeu" });
+    : { nivel: "problema", titulo: "WhatsApp", detalhe: wa === "close" ? "desconectado — ☰ Mais → 📡 WhatsApp → Reconectar" : wa === "connecting" ? "reconectando" : "a Evolution não respondeu" });
 
   const ultima = await prisma.processedMessage.findFirst({ orderBy: { at: "desc" }, select: { at: true } });
   itens.push(ultima

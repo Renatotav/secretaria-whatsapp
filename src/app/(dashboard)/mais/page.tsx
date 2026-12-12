@@ -17,6 +17,7 @@ const TELAS = [
   { href: "/diary", icon: "📓", label: "Diário", dica: "como foi o dia" },
   { href: "/wishlist", icon: "🛍️", label: "Desejos", dica: "cabe no mês?" },
   { href: "/daily-summary", icon: "📋", label: "Resumo do dia", dica: "o das 21h" },
+  { href: "/instances", icon: "📡", label: "WhatsApp", dica: "reconectar se cair" },
   { href: "/weekly-report", icon: "📊", label: "Relatório semanal", dica: "todo domingo" },
 ];
 
