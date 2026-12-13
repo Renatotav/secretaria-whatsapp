@@ -153,3 +153,25 @@ export function statusDaPlanilha(sheet: string): "aberto" | "resolvido" | "escal
   if (/^ATRIBU/.test(sheet)) return "resolvido";
   return "aberto";
 }
+
+/**
+ * Redmines sem mudança há `dias` (13/12/2026): última mudança = a mais nova entre a alteração do Redmine
+ * e a movimentação na fila do 3N (as duas do escala). Redmine já resolvido não entra.
+ */
+export function redminesParados(
+  l: { ticketId: string; redmine: string; redmineStatus: string; redmineChangedAt: Date | null; escalaMovedAt: Date | null }[],
+  dias: number,
+  agora = Date.now()
+) {
+  const parados: { numero: string; redmine: string; situacao: string; dias_sem_mudar: number; ultima_mudanca: string }[] = [];
+  const semData: string[] = [];
+  for (const t of l) {
+    if (/resolvid|fechad|rejeitad|cancelad/i.test(t.redmineStatus || "")) continue;
+    const ult = Math.max(t.redmineChangedAt?.getTime() ?? 0, t.escalaMovedAt?.getTime() ?? 0);
+    if (!ult) { semData.push(t.ticketId); continue; }
+    const d = Math.floor((agora - ult) / 86400_000);
+    if (d >= dias)
+      parados.push({ numero: t.ticketId, redmine: t.redmine, situacao: t.redmineStatus, dias_sem_mudar: d, ultima_mudanca: new Date(ult - 3 * 3600_000).toISOString().slice(0, 10).split("-").reverse().join("/") });
+  }
+  return { parados: parados.sort((a, b) => b.dias_sem_mudar - a.dias_sem_mudar), semData };
+}

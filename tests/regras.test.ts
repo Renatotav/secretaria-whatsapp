@@ -1125,3 +1125,17 @@ test("Planilha × Central: ATRIBUÍDO AO 3N/1N com a Central fechada é esperado
   assert.equal(statusDaPlanilha(sheetStatusText("📌ATRIBUÍDO AO 1N")), "resolvido");
   assert.equal(statusDaPlanilha(sheetStatusText("🟡PENDENTE")), "aberto");
 });
+
+test("Redmines parados: conta da mudança mais nova (Redmine ou fila do 3N) e ignora Redmine resolvido (13/12)", async () => {
+  const { redminesParados } = await import("../src/lib/work-sla");
+  const agora = Date.UTC(2026, 11, 13, 15);
+  const d = (s: string) => new Date(`${s}T15:00:00Z`);
+  const r = redminesParados([
+    { ticketId: "A", redmine: "1", redmineStatus: "Ag. Info.(Impl)", redmineChangedAt: d("2026-10-01"), escalaMovedAt: d("2026-12-10") },
+    { ticketId: "B", redmine: "2", redmineStatus: "Ag. Info.(Impl)", redmineChangedAt: null, escalaMovedAt: d("2026-10-08") },
+    { ticketId: "C", redmine: "3", redmineStatus: "Resolvida", redmineChangedAt: d("2026-01-01"), escalaMovedAt: null },
+    { ticketId: "D", redmine: "", redmineStatus: "", redmineChangedAt: null, escalaMovedAt: null },
+  ], 30, agora);
+  assert.deepEqual(r.parados.map((x) => [x.numero, x.dias_sem_mudar]), [["B", 66]]);
+  assert.deepEqual(r.semData, ["D"]);
+});

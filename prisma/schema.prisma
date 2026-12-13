@@ -377,6 +377,10 @@ model WorkTicket {
   /// Onde o chamado está no escala (cópia das 11h/16h): "fila" (com ele), "redmine" (fila do 3N ou Redmine atribuído),
   /// "sumiu" (aberto aqui, mas em nenhuma lista do escala) ou "" (ainda não sabe).
   escalaWhere String    @default("")
+  /// Última alteração do Redmine (escala, tela "Redmine atribuídos"; horário de Brasília convertido).
+  redmineChangedAt DateTime?
+  /// Última movimentação do chamado na fila do 3N (escala, tela "Chamados Redmine").
+  escalaMovedAt    DateTime?
   /// "nº|situação" do Redmine quando ele mandou "encaminhar de novo": o aviso de conferir só volta se o Redmine mudar.
   redmineAck  String    @default("")
   /// Anotações livres dele no painel (CPF mascarado). Nenhuma importação mexe aqui.

@@ -4,7 +4,7 @@ import { insight } from "./work-insight";
 import { buildWeeklyWorkReport } from "./work-weekly";
 import { answerWorkQuestion, describe, planFor, rowsFor } from "./work-ask";
 import { ERROR_GROUPS } from "./work-groups";
-import { alertsFor, classificaPlanilha, statusDaPlanilha } from "./work-sla";
+import { alertsFor, classificaPlanilha, redminesParados, statusDaPlanilha } from "./work-sla";
 import { sheetStatusText } from "./work-import";
 import { scooterStatus } from "./scooter";
 import { upsertWorkTicket, workStats } from "./work";
@@ -168,6 +168,27 @@ export const FERRAMENTAS: Ferramenta[] = [
       ].filter(Boolean).join("\n");
     },
     escreve: true,
+  },
+  {
+    name: "redmines_parados",
+    description:
+      "Redmines dos chamados do Renato que estão sem mudança há X dias (padrão 30): usa a última alteração do Redmine e a última movimentação na fila do 3N, das telas do escala (tão atual quanto a última importação lá). Ignora Redmine já resolvido.",
+    inputSchema: { type: "object", properties: { dias: { type: "number", description: "Dias sem mudança (padrão 30)" } } },
+    run: async (a) => {
+      const dias = Math.min(365, Math.max(1, Math.round(Number(a.dias) || 30)));
+      const l = await prisma.workTicket.findMany({
+        where: { OR: [{ escalaWhere: "redmine" }, { status: { in: ["aberto", "pendente", "escalado"] }, NOT: { redmine: "" } }] },
+        select: { ticketId: true, status: true, redmine: true, redmineStatus: true, redmineChangedAt: true, escalaMovedAt: true, sheetStatus: true },
+      });
+      const r = redminesParados(l, dias);
+      const fmt = (x: (typeof r.parados)[number]) => `• ${x.numero}${x.redmine ? ` · Redmine ${x.redmine}` : " · sem nº de Redmine"}${x.situacao ? ` (${x.situacao})` : ""} · ${x.dias_sem_mudar} dias sem mudar (desde ${x.ultima_mudanca})`;
+      return [
+        `🐢 Redmines parados há ${dias}+ dias: ${r.parados.length}${r.semData.length ? ` · ${r.semData.length} sem data no escala` : ""}`,
+        ...r.parados.map(fmt),
+        r.semData.length ? `Sem data (não aparecem nas telas de Redmine do escala): ${r.semData.join(", ")}` : "",
+        `\nDetalhe (JSON): ${JSON.stringify(r)}`,
+      ].filter(Boolean).join("\n");
+    },
   },
   {
     name: "chamado",
