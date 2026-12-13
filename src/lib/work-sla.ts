@@ -129,3 +129,27 @@ export function alertsFor(t: SlaTicket, situations: Situation[] = DEFAULT_SITUAT
     situation: sit,
   };
 }
+
+/**
+ * Planilha × Central (13/12/2026): "esperado" = planilha ATRIBUÍDO AO 3N/1N e Central já fechada (ele marcou na
+ * extensão quando passou adiante: saiu da mão dele). "real" = precisa ele olhar. sheet = STATUS sem emoji.
+ */
+export function classificaPlanilha(numero: string, sheet: string, c: { status: string; escalaWhere?: string | null } | undefined) {
+  const r = (tipo: "ok" | "esperado" | "real" | "falta_na_central", motivo = "") => ({ numero, planilha: sheet, central: c?.status ?? null, onde_no_escala: c?.escalaWhere || null, tipo, motivo });
+  if (!c) return r("falta_na_central", "não está na Central");
+  const fechada = c.status === "resolvido" || c.status === "escalado";
+  const encerrado = /^ENCERRAD/.test(sheet), atribuido = /^ATRIBU/.test(sheet);
+  if (encerrado && !fechada) return r("real", "encerrado na planilha, aberto na Central");
+  if (atribuido && fechada) return r("esperado", "saiu da mão dele (planilha: com outra equipe; Central: fechado)");
+  if (atribuido && c.escalaWhere === "fila") return r("real", "a planilha diz que saiu, mas no escala ainda está com ele");
+  if (sheet && !encerrado && !atribuido && fechada) return r("real", `aberto na planilha (${sheet.toLowerCase()}), fechado na Central`);
+  return r("ok");
+}
+
+/** Status de um chamado NOVO vindo da planilha (os que já existem não mudam de status por ela). */
+export function statusDaPlanilha(sheet: string): "aberto" | "resolvido" | "escalado" {
+  if (/^ENCERRAD/.test(sheet)) return "resolvido";
+  if (/^ATRIBU.*3N/.test(sheet)) return "escalado";
+  if (/^ATRIBU/.test(sheet)) return "resolvido";
+  return "aberto";
+}

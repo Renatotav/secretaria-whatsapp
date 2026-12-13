@@ -4,11 +4,12 @@ import { insight } from "./work-insight";
 import { buildWeeklyWorkReport } from "./work-weekly";
 import { answerWorkQuestion, describe, planFor, rowsFor } from "./work-ask";
 import { ERROR_GROUPS } from "./work-groups";
-import { alertsFor } from "./work-sla";
+import { alertsFor, classificaPlanilha, statusDaPlanilha } from "./work-sla";
+import { sheetStatusText } from "./work-import";
 import { scooterStatus } from "./scooter";
-import { workStats } from "./work";
+import { upsertWorkTicket, workStats } from "./work";
 
-// Ferramentas da secretária para o app do Claude (conector MCP, só leitura;
+// Ferramentas da secretária para o app do Claude (conector MCP, quase tudo só leitura; sincronizar_planilha grava na Central;
 // a única exceção é avisar o dono no WhatsApp, em conferir_planilha).
 // Chamados: só o que já está mascarado (CPF/telefone/e-mail saem ao gravar).
 
@@ -22,6 +23,12 @@ export interface Ferramenta {
   escreve?: boolean;
 }
 
+const normId = (v: unknown) => String(v ?? "").trim().toUpperCase().replace(/\s+/g, "").slice(0, 20);
+/** "dd/mm/aaaa" → ISO ao meio-dia de Brasília; outro formato = null. */
+const dataBR = (v: unknown) => {
+  const m = String(v ?? "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  return m ? new Date(Date.UTC(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), Number(m[2]) - 1, Number(m[1]), 15)).toISOString() : null;
+};
 const dia = (d: Date | null | undefined) => (d ? new Date(d.getTime() - 3 * 3600_000).toISOString().slice(0, 10).split("-").reverse().join("/") : "—");
 const str = (v: unknown, max = 300) => String(v ?? "").trim().slice(0, max);
 function mesRange(mes?: string) {
@@ -66,43 +73,99 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "conferir_planilha",
-    description: "Confere as linhas da planilha de chamados da equipe com a Central: chamado que falta na Central, ENCERRADO na planilha mas aberto na Central, fechado na Central mas aberto na planilha. Mande TODAS as linhas lidas (número e STATUS como estão). Com avisar=true, manda o resultado para o WhatsApp do Renato só se houver divergência.",
+    description:
+      "Confere as linhas da planilha de chamados com a Central e diz o TIPO de cada diferença: 'real' (precisa atenção), 'esperado' (planilha ATRIBUÍDO AO 3N/1N e Central já fechada = saiu da mão dele, não avisar) ou 'falta_na_central'. Mande TODAS as linhas (número e STATUS como estão; nunca as colunas de descrição). Com avisar=true, manda no WhatsApp do Renato só se houver diferença real ou falta.",
     inputSchema: {
       type: "object",
       properties: {
         linhas: { type: "array", items: { type: "object", properties: { numero: { type: "string" }, status: { type: "string" } }, required: ["numero"] }, description: "Linhas da planilha" },
-        avisar: { type: "boolean", description: "Mandar no WhatsApp se houver divergência" },
+        avisar: { type: "boolean", description: "Mandar no WhatsApp se houver diferença real ou chamado faltando" },
       },
       required: ["linhas"],
     },
     run: async (a) => {
       const linhas = (Array.isArray(a.linhas) ? a.linhas : []).slice(0, 2000) as Args[];
-      const ids = [...new Set(linhas.map((l) => str(l.numero, 20).toUpperCase().replace(/\s+/g, "")).filter((n) => /^[A-Z]?\d{5,}$/.test(n)))];
+      const ids = [...new Set(linhas.map((l) => normId(l.numero)).filter((n) => /^[A-Z]?\d{5,}$/.test(n)))];
       if (!ids.length) return "Nenhum número de chamado válido nas linhas.";
-      const tickets = await prisma.workTicket.findMany({ where: { ticketId: { in: ids } }, select: { ticketId: true, status: true } });
-      const porId = new Map(tickets.map((t) => [t.ticketId, t.status]));
-      const statusDe = new Map(linhas.map((l) => [str(l.numero, 20).toUpperCase().replace(/\s+/g, ""), str(l.status, 60).toUpperCase()]));
-      const fechadoCentral = (s: string) => s === "resolvido" || s === "escalado";
-      const encerradoPlanilha = (s: string) => /ENCERRAD|FINALIZAD|RESOLVID|CONCLU/.test(s);
-      const faltando: string[] = [], abertoCentral: string[] = [], abertoPlanilha: string[] = [];
-      for (const id of ids) {
-        const c = porId.get(id), p = statusDe.get(id) || "";
-        if (c === undefined) faltando.push(id);
-        else if (encerradoPlanilha(p) && !fechadoCentral(c)) abertoCentral.push(id);
-        else if (p && !encerradoPlanilha(p) && fechadoCentral(c)) abertoPlanilha.push(`${id} (${p.toLowerCase()})`);
-      }
-      const total = faltando.length + abertoCentral.length + abertoPlanilha.length;
+      const tickets = await prisma.workTicket.findMany({ where: { ticketId: { in: ids } }, select: { ticketId: true, status: true, escalaWhere: true } });
+      const porId = new Map(tickets.map((t) => [t.ticketId, t]));
+      const statusDe = new Map(linhas.map((l) => [normId(l.numero), sheetStatusText(l.status)]));
+      const r = ids.map((id) => classificaPlanilha(id, statusDe.get(id) || "", porId.get(id)));
+      const de = (t: string) => r.filter((x) => x.tipo === t);
+      const reais = de("real"), faltam = de("falta_na_central"), esperados = de("esperado");
       const texto = [
-        `🔎 *Planilha × Central* — ${ids.length} chamado(s) conferido(s): ${total ? `${total} divergência(s)` : "tudo batendo ✅"}`,
-        faltando.length ? `➕ Faltam na Central: ${faltando.join(", ")}` : "",
-        abertoCentral.length ? `✅ Encerrados na planilha, abertos na Central: ${abertoCentral.join(", ")}` : "",
-        abertoPlanilha.length ? `↩️ Fechados na Central, abertos na planilha: ${abertoPlanilha.join(", ")}` : "",
+        `🔎 *Planilha × Central* — ${ids.length} chamado(s): ${reais.length + faltam.length ? `${reais.length} diferença(s) real(is), ${faltam.length} faltando` : "nada para conferir ✅"}${esperados.length ? ` (${esperados.length} esperada(s): saíram da mão dele)` : ""}`,
+        ...reais.map((x) => `⚠️ ${x.numero}: ${x.motivo}`),
+        faltam.length ? `➕ Faltam na Central: ${faltam.map((x) => x.numero).join(", ")} (use sincronizar_planilha)` : "",
       ].filter(Boolean).join("\n");
-      if (a.avisar === true && total) {
+      if (a.avisar === true && reais.length + faltam.length) {
         const config = await prisma.agentConfig.findFirst();
         if (config) await (await import("./message-handlers")).notifyOwner(config, texto);
       }
-      return texto;
+      return `${texto}\n\nDetalhe (JSON): ${JSON.stringify(r.filter((x) => x.tipo !== "ok"))}`;
+    },
+    escreve: true,
+  },
+  {
+    name: "sincronizar_planilha",
+    description:
+      "Leva para a Central o que está na planilha, para o Renato não digitar duas vezes. Cria os chamados que faltam e grava, nos que já existem, o STATUS da planilha e o nº do Redmine (só se a Central ainda não tem). NUNCA reabre nem fecha um chamado que já existe. Não mande descrição nem a abertura do Redmine (têm dados de usuários). gravar=false só mostra o que mudaria.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        linhas: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              numero: { type: "string" },
+              status: { type: "string", description: "STATUS da planilha como está" },
+              abertura: { type: "string", description: "DATA DA ABERTURA (dd/mm/aaaa)" },
+              tipo_erro: { type: "string", description: "TIPO DO ERRO" },
+              redmine: { type: "string", description: "Nº REDMINE (pode ter mais de um)" },
+            },
+            required: ["numero", "status"],
+          },
+        },
+        gravar: { type: "boolean", description: "true = grava; false = só mostra" },
+      },
+      required: ["linhas", "gravar"],
+    },
+    run: async (a) => {
+      const linhas = (Array.isArray(a.linhas) ? a.linhas : []).slice(0, 2000) as Args[];
+      const gravar = a.gravar === true;
+      const criados: string[] = [], atualizados: string[] = [], erros: string[] = [];
+      let semMudanca = 0;
+      for (const l of linhas) {
+        const id = normId(l.numero);
+        if (!/^[A-Z]?\d{6,9}$/.test(id)) continue;
+        const sheet = sheetStatusText(l.status);
+        const redmine = String(l.redmine ?? "").match(/\d{5,7}/g)?.join(", ") ?? "";
+        const t = await prisma.workTicket.findUnique({ where: { ticketId: id }, select: { sheetStatus: true, redmine: true } });
+        try {
+          if (!t) {
+            criados.push(`${id} (${sheet.toLowerCase() || "sem status"})`);
+            if (gravar) {
+              const abertura = dataBR(l.abertura);
+              await upsertWorkTicket(
+                { ticketId: id, receivedAt: abertura, openedAt: abertura, sheetStatus: sheet, errorType: str(l.tipo_erro, 200) || undefined, redmine: redmine || undefined, status: statusDaPlanilha(sheet) },
+                "planilha"
+              );
+            }
+          } else if (t.sheetStatus !== sheet || (redmine && !t.redmine)) {
+            atualizados.push(`${id}${t.sheetStatus !== sheet ? ` (planilha: ${sheet.toLowerCase()})` : ""}${redmine && !t.redmine ? ` (Redmine ${redmine})` : ""}`);
+            if (gravar) await prisma.workTicket.update({ where: { ticketId: id }, data: { sheetStatus: sheet, ...(redmine && !t.redmine ? { redmine } : {}) } });
+          } else semMudanca++;
+        } catch (err) {
+          erros.push(`${id}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      return [
+        `${gravar ? "✅ Gravado na Central" : "👀 Só mostrando (gravar=false)"}: ${criados.length} novo(s), ${atualizados.length} atualizado(s), ${semMudanca} sem mudança.`,
+        criados.length ? `Novos: ${criados.join(", ")}` : "",
+        atualizados.length ? `Atualizados: ${atualizados.join(", ")}` : "",
+        erros.length ? `Erros: ${erros.slice(0, 10).join("; ")}` : "",
+      ].filter(Boolean).join("\n");
     },
     escreve: true,
   },

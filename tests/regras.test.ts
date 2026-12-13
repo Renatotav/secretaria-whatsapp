@@ -1109,3 +1109,19 @@ test("Chamado com Redmine resolvido: conferir só os que estão com ele, e some 
   assert.equal(alertsFor({ ...base, status: "resolvido", escalaWhere: "sumiu" }).sumiu, false);
   assert.equal(alertsFor({ ...base, escalaWhere: "sumiu" }).sumiu, true);
 });
+
+test("Planilha × Central: ATRIBUÍDO AO 3N/1N com a Central fechada é esperado, não diferença (13/12)", async () => {
+  const { classificaPlanilha, statusDaPlanilha } = await import("../src/lib/work-sla");
+  const { sheetStatusText } = await import("../src/lib/work-import");
+  const s3n = sheetStatusText("📌ATRIBUÍDO AO 3N SUPJUD PJE REDMINES");
+  assert.equal(classificaPlanilha("1", s3n, { status: "escalado" }).tipo, "esperado");
+  assert.equal(classificaPlanilha("1", sheetStatusText("📌ATRIBUÍDO AO 1N"), { status: "resolvido" }).tipo, "esperado");
+  assert.equal(classificaPlanilha("1", sheetStatusText("✅ENCERRADO"), { status: "aberto" }).tipo, "real");
+  assert.equal(classificaPlanilha("1", sheetStatusText("🔴AGUARDANDO ABERTURA DE REDMINE"), { status: "resolvido" }).tipo, "real");
+  assert.equal(classificaPlanilha("1", s3n, { status: "aberto", escalaWhere: "fila" }).tipo, "real");
+  assert.equal(classificaPlanilha("1", s3n, { status: "aberto", escalaWhere: "redmine" }).tipo, "ok");
+  assert.equal(classificaPlanilha("1", s3n, undefined).tipo, "falta_na_central");
+  assert.equal(statusDaPlanilha(s3n), "escalado");
+  assert.equal(statusDaPlanilha(sheetStatusText("📌ATRIBUÍDO AO 1N")), "resolvido");
+  assert.equal(statusDaPlanilha(sheetStatusText("🟡PENDENTE")), "aberto");
+});
