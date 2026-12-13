@@ -192,15 +192,26 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "chamado",
-    description: "Detalhes de um chamado pelo número (ex.: 2163697 ou R2484992): status, tipo, grupo de erro, Redmine, STATUS da planilha, dias, resolução.",
+    description: "Tudo de um chamado pelo número (ex.: 2163697 ou R2484992): status e de onde veio, onde está no escala (fila dele, 3N ou sumiu), STATUS da planilha, Redmine com situação e última mudança, o que precisa conferir, anotações do Renato, histórico de situações (dias em cada uma), tipo, grupo, descrição e resolução.",
     inputSchema: { type: "object", properties: { numero: { type: "string" } }, required: ["numero"] },
     run: async (a) => {
       const id = str(a.numero, 20).toUpperCase().replace(/\s+/g, "");
       const t = await prisma.workTicket.findUnique({ where: { ticketId: id } });
       if (!t) return `Chamado ${id} não está na Central.`;
       const al = alertsFor(t);
+      const hist = await prisma.workSituationLog.findMany({ where: { ticketId: id }, orderBy: { at: "asc" }, take: 30 });
+      const ONDE: Record<string, string> = { fila: "na fila dele", redmine: "com o 3N (Redmine)", sumiu: "sumiu das listas do escala — conferir" };
+      const ORIGEM: Record<string, string> = { extensao: "extensão do Assyst", escala: "escala", planilha: "planilha", painel: "painel" };
+      const conferir = [al.canClose && "Redmine resolvido — conferir se resolveu mesmo", al.sumiu && "sumiu do escala", al.no3n && "está com o 3N"].filter(Boolean);
+      const ultRedmine = [t.redmineChangedAt && `Redmine mudou em ${dia(t.redmineChangedAt)}`, t.escalaMovedAt && `fila do 3N mexeu em ${dia(t.escalaMovedAt)}`].filter(Boolean).join(" · ");
       return [
         `Chamado ${t.ticketId} — ${t.status}${t.sheetStatus ? ` (planilha: ${t.sheetStatus})` : ""}`,
+        `Registrado por: ${ORIGEM[t.source] || t.source}${t.resolvedAt ? ` · fechado na Central em ${dia(t.resolvedAt)}` : ""}`,
+        t.escalaWhere && `Escala: ${ONDE[t.escalaWhere] || t.escalaWhere}`,
+        ultRedmine && `Última mudança: ${ultRedmine}`,
+        conferir.length ? `⚠️ Conferir: ${conferir.join("; ")}` : "",
+        t.notes && `Anotações do Renato: ${t.notes.slice(0, 1500)}`,
+        hist.length ? `Histórico: ${hist.map((h, i) => `${h.situation} (${dia(h.at)}, ${Math.max(0, Math.floor(((hist[i + 1]?.at.getTime() ?? Date.now()) - h.at.getTime()) / 86400_000))} dia(s))`).join(" → ")}` : "",
         `Aberto: ${dia(t.openedAt)} · chegou: ${dia(t.receivedAt)} · fechado: ${dia(t.resolvedAt)}${al.days !== null ? ` · ${al.days} dia(s) com ele` : ""}`,
         t.errorType && `Tipo: ${t.errorType}`,
         t.errorGroup && `Grupo: ${t.errorGroup}`,
