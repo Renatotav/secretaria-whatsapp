@@ -374,6 +374,11 @@ model WorkTicket {
   sheetStatus String    @default("")
   /// Artigo da base de conhecimento (Problema · Causa · Solução), escrito pela IA a partir da resolução
   kbArticle   String    @default("")
+  /// Onde o chamado está no escala (cópia das 11h/16h): "fila" (com ele), "redmine" (fila do 3N ou Redmine atribuído),
+  /// "sumiu" (aberto aqui, mas em nenhuma lista do escala) ou "" (ainda não sabe).
+  escalaWhere String    @default("")
+  /// "nº|situação" do Redmine quando ele mandou "encaminhar de novo": o aviso de conferir só volta se o Redmine mudar.
+  redmineAck  String    @default("")
   /// Anotações livres dele no painel (CPF mascarado). Nenhuma importação mexe aqui.
   notes       String    @default("")
   /// "painel", "extensao", "whatsapp" ou "escala" (importado do sistema de escala, só leitura).

@@ -27,6 +27,8 @@ export type Ticket = {
   attachments?: { id: string; caption: string }[];
   description: string;
   notes?: string;
+  escalaWhere?: string;
+  redmineAck?: string;
   source: string;
   updatedAt: string;
 };
@@ -143,17 +145,35 @@ export function TicketBadges({ t, situations }: { t: Ticket; situations: Situati
   );
 }
 
-/** "⚡ Redmine resolvido — encerre" (laranja pulsando, como no escala). */
+/** "⚡ Redmine resolvido — confira" (laranja pulsando): o Redmine diz resolvido, ele confere antes de encerrar. */
 export function ClosePill() {
   return (
     <span className="pulsar" style={{ ...tag, fontSize: 11, borderRadius: 999, padding: "3px 9px", color: "#fdba74", background: "rgba(249,115,22,.18)", border: "1px solid rgba(249,115,22,.45)", width: "fit-content" }}>
-      ⚡ Redmine resolvido — encerre
+      ⚡ Redmine resolvido — confira
     </span>
   );
 }
 
-/** Ordem: urgente, Redmine resolvido, atrasado, aberto, o resto. */
+/** Aberto aqui, mas em nenhuma lista do escala. */
+export function SumiuPill() {
+  return (
+    <span style={{ ...tag, fontSize: 11, borderRadius: 999, padding: "3px 9px", color: "#fde68a", background: "rgba(234,179,8,.15)", border: "1px solid rgba(234,179,8,.4)", width: "fit-content" }}>
+      🔎 Sumiu do escala — confira
+    </span>
+  );
+}
+
+/** Saiu da fila dele: está com o 3N (só acompanhar). */
+export function No3nPill() {
+  return (
+    <span style={{ ...tag, fontSize: 11, borderRadius: 999, padding: "3px 9px", color: "var(--text-muted)", border: "1px solid var(--border)", width: "fit-content" }}>
+      📮 Com o 3N / Redmine
+    </span>
+  );
+}
+
+/** Ordem: urgente, conferir (Redmine resolvido / sumiu do escala), atrasado, aberto, com o 3N, o resto. */
 export function priority(t: Ticket, situations: Situation[]) {
   const a = alertsFor(t, situations);
-  return a.urgent ? 0 : a.canClose ? 1 : a.situation?.pulsing ? 2 : a.overdue ? 3 : t.status === "aberto" || t.status === "pendente" ? 4 : 5;
+  return a.urgent ? 0 : a.canClose || a.sumiu ? 1 : a.situation?.pulsing ? 2 : a.overdue ? 3 : a.no3n ? 5 : t.status === "aberto" || t.status === "pendente" ? 4 : 6;
 }

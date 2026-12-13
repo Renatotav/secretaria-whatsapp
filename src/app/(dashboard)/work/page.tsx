@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { alertsFor, DEFAULT_SITUATIONS, type Situation } from "@/lib/work-sla";
 import { InsightPanel, AskBox, type Selecao } from "./insight-panel";
-import { ClosePill, EMPTY, RedmineLinks, STATUS, TicketBadges, TicketLink, priority } from "./work-ui";
+import { ClosePill, No3nPill, SumiuPill, EMPTY, RedmineLinks, STATUS, TicketBadges, TicketLink, priority } from "./work-ui";
 import type { Count, Links, Stats, Ticket } from "./work-ui";
 import { ProductivityChart } from "./ProductivityChart";
 import type { Prod } from "./ProductivityChart";
@@ -385,6 +385,8 @@ export default function WorkPage() {
                   <TicketBadges t={t} situations={situations} />
                 </span>
                 {al.canClose && <ClosePill />}
+                {al.sumiu && <SumiuPill />}
+                {al.no3n && <No3nPill />}
               </span>
               <span style={{ fontSize: 12, color: STATUS[t.status]?.color, textAlign: "right" }}>
                 {STATUS[t.status]?.label ?? t.status}
@@ -462,6 +464,9 @@ export default function WorkPage() {
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
               {t.status !== "resolvido" && (
                 <button className="btn-ghost" style={{ fontSize: 12, padding: "4px 8px" }} onClick={() => save({ ticketId: t.ticketId, status: "resolvido" })}>✅ Resolvido</button>
+              )}
+              {al.canClose && (
+                <button className="btn-ghost" title="O Redmine diz resolvido, mas não resolveu: o aviso some até o Redmine mudar" style={{ fontSize: 12, padding: "4px 8px" }} onClick={() => postAction({ action: "reencaminhar", ticketId: t.ticketId })}>🔁 Encaminhar de novo</button>
               )}
               {t.status !== "escalado" && (
                 <button className="btn-ghost" style={{ fontSize: 12, padding: "4px 8px" }} onClick={() => save({ ticketId: t.ticketId, status: "escalado" })}>🔧 Virou Redmine</button>

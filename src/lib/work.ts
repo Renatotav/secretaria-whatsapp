@@ -50,11 +50,17 @@ const clean = (v: unknown, max = 2000) => (typeof v === "string" ? maskPersonalD
  * "em aberto" somava tudo (19) e a fila dele tinha 8.
  */
 export async function queueSplit(): Promise<{ naFila: number; no3n: number; encerrarAqui: number }> {
-  const rows = await prisma.workTicket.findMany({ select: { status: true, sheetStatus: true } });
+  const rows = await prisma.workTicket.findMany({ select: { status: true, sheetStatus: true, escalaWhere: true } });
   let naFila = 0, no3n = 0, encerrarAqui = 0;
   for (const t of rows) {
     const st = (t.sheetStatus || "").toUpperCase();
     const aberto = t.status === "aberto" || t.status === "pendente";
+    // O escala manda (12/12/2026): com ele = fila; com o 3N = Redmine. Sem informação do escala, vale a planilha.
+    if (aberto && t.escalaWhere) {
+      if (t.escalaWhere === "redmine") no3n++;
+      else naFila++;
+      continue;
+    }
     if (/AGUARD|PENDENT|REL[OÓ]GIO/.test(st) || (!st && aberto)) naFila++;
     else if (aberto && /^ATRIBU/.test(st) && /3N/.test(st)) no3n++;
     else if (aberto && /^ENCERRAD/.test(st)) encerrarAqui++;
@@ -157,11 +163,17 @@ function periodStarts() {
   return { day, week, month };
 }
 
-/** Chamados ainda abertos cujo Redmine já foi resolvido (vem do escala): dá para encerrar no Assyst. */
+/**
+ * Chamados ainda abertos com ele cujo Redmine diz resolvido (vem do escala): conferir antes de encerrar.
+ * O filtro do "encaminhar de novo" (redmineAck) é feito depois, com alertsFor/podeConferir.
+ */
 export const CAN_CLOSE_WHERE = {
   status: { in: ["aberto", "pendente"] },
   redmineStatus: { startsWith: "Resolvid", mode: "insensitive" as const },
+  NOT: { escalaWhere: "redmine" },
 };
+export const podeConferir = <T extends { status: string; openedAt: Date | null; redmine: string; redmineStatus: string; redmineAck: string; escalaWhere: string }>(l: T[]) =>
+  l.filter((t) => alertsFor(t).canClose);
 
 /** Urgentes (última ação "Solicitação de Urgência") e atrasados (passou do prazo da fila). */
 async function openAlerts() {
@@ -205,18 +217,18 @@ export async function workStats() {
     origemDoMes: tally("origin"),
     gruposDoMes: tally("errorGroup").filter((g) => g.name !== "(sem)" && g.name !== "Sem grupo"),
     ...(await openAlerts()),
-    paraEncerrar: await prisma.workTicket.findMany({
+    paraEncerrar: podeConferir(await prisma.workTicket.findMany({
       where: CAN_CLOSE_WHERE,
       orderBy: { openedAt: "asc" },
-      select: { ticketId: true, redmine: true, openedAt: true },
-    }),
+      select: { ticketId: true, redmine: true, openedAt: true, status: true, redmineStatus: true, redmineAck: true, escalaWhere: true },
+    })),
   };
 }
 
 /** Linha do resumo das 21h (vazia se não houve chamado hoje). */
 export async function workDigestLine(): Promise<string> {
   const s = await workStats();
-  const toClose = s.paraEncerrar.length ? ` · ✅ ${s.paraEncerrar.length} com Redmine resolvido para encerrar (${s.paraEncerrar.map((t) => t.ticketId).join(", ")})` : "";
+  const toClose = s.paraEncerrar.length ? ` · ✅ ${s.paraEncerrar.length} com Redmine resolvido para conferir (${s.paraEncerrar.map((t) => t.ticketId).join(", ")})` : "";
   if (s.hoje.registrados + s.hoje.resolvidos + s.hoje.escalados === 0 && !toClose) return "";
   return `💼 Trabalho: ${s.hoje.registrados} chamado(s) hoje · ${s.hoje.resolvidos} resolvido(s) · ${s.hoje.escalados} Redmine · ${s.emAberto} em aberto${toClose}`;
 }
@@ -288,6 +300,7 @@ export async function workAlertsNow() {
     urgentes: rows.filter((r) => r.a.urgent).map((r) => r.t.ticketId),
     atrasados: rows.filter((r) => r.a.overdue).map((r) => ({ id: r.t.ticketId, dias: r.a.days ?? 0 })),
     encerrar: rows.filter((r) => r.a.canClose).map((r) => ({ id: r.t.ticketId, redmine: r.t.redmine })),
+    sumiu: rows.filter((r) => r.a.sumiu).map((r) => r.t.ticketId),
     // Situação pulsando = hora de agir (cobrar o usuário, retornar…).
     cobrar: rows
       .filter((r) => r.a.situation?.pulsing && r.a.situation.pulse !== "redmine")
@@ -303,6 +316,7 @@ const alertKeys = (a: Awaited<ReturnType<typeof workAlertsNow>>) => [
   ...a.atrasados.map((x) => `A:${x.id}`),
   ...a.encerrar.map((x) => `E:${x.id}`),
   ...a.cobrar.map((x) => `C:${x.id}`),
+  ...a.sumiu.map((id) => `S:${id}`),
 ];
 
 export async function buildWorkBriefing(markAsSent = false): Promise<string> {
@@ -311,7 +325,7 @@ export async function buildWorkBriefing(markAsSent = false): Promise<string> {
   if (markAsSent) await prisma.agentConfig.updateMany({ data: { workAlerted: JSON.stringify(alertKeys(a)) } });
   // Reuniões do Outlook (se a agenda estiver ligada): vêm mesmo sem chamado pendente.
   const reunioes = (await outlookMeetings()) ?? [];
-  const semChamado = !a.urgentes.length && !a.atrasados.length && !a.encerrar.length && !a.cobrar.length;
+  const semChamado = !a.urgentes.length && !a.atrasados.length && !a.encerrar.length && !a.cobrar.length && !a.sumiu.length;
   if (semChamado && !reunioes.length) return "";
   if (semChamado) return `💼 *Bom dia! Reuniões hoje:*\n${meetingsText(reunioes)}`;
   return [
@@ -319,8 +333,9 @@ export async function buildWorkBriefing(markAsSent = false): Promise<string> {
     reunioes.length ? `📅 Reuniões:\n${meetingsText(reunioes)}` : "",
     a.urgentes.length ? `🚨 ${a.urgentes.length} urgente(s): ${list(a.urgentes)}` : "",
     a.atrasados.length ? `⚠ ${a.atrasados.length} passou(aram) do prazo: ${list(a.atrasados.map((x) => `${x.id} (${x.dias}d)`))}` : "",
-    a.encerrar.length ? `⚡ ${a.encerrar.length} com Redmine resolvido para encerrar: ${list(a.encerrar.map((x) => x.id))}` : "",
+    a.encerrar.length ? `⚡ ${a.encerrar.length} com Redmine resolvido para conferir: ${list(a.encerrar.map((x) => x.id))}` : "",
     a.cobrar.length ? `🔔 Hora de agir: ${list(a.cobrar.map((x) => `${x.id} (${x.sit} · ${x.dias}d)`), 6)}` : "",
+    a.sumiu.length ? `🔎 Sumiram do escala (confira se já foram encerrados): ${list(a.sumiu)}` : "",
     `📂 ${a.total} em aberto no total.`,
   ]
     .filter(Boolean)
@@ -342,13 +357,14 @@ export async function buildWorkNewAlerts(): Promise<string> {
   await prisma.agentConfig.update({ where: { id: config.id }, data: { workAlerted: JSON.stringify(now) } });
   if (!fresh.length) return "";
   const pick = (p: string) => fresh.filter((k) => k.startsWith(p)).map((k) => k.slice(2));
-  const u = pick("U:"), at = pick("A:"), e = pick("E:"), c = pick("C:");
+  const u = pick("U:"), at = pick("A:"), e = pick("E:"), c = pick("C:"), sm = pick("S:");
   return [
     "💼 *Novidade nos seus chamados* (atualização do escala):",
     u.length ? `🚨 Urgente: ${list(u)}` : "",
     at.length ? `⚠ Passou do prazo: ${list(at.map((id) => `${id} (${a.atrasados.find((x) => x.id === id)?.dias ?? "?"}d)`))}` : "",
-    e.length ? `⚡ Redmine resolvido — encerre: ${list(e)}` : "",
+    e.length ? `⚡ Redmine resolvido — confira: ${list(e)}` : "",
     c.length ? `🔔 Hora de agir: ${list(c.map((id) => { const x = a.cobrar.find((y) => y.id === id); return x ? `${id} (${x.sit})` : id; }))}` : "",
+    sm.length ? `🔎 Sumiu do escala — confira: ${list(sm)}` : "",
   ]
     .filter(Boolean)
     .join("\n");

@@ -1,6 +1,6 @@
 // Regras de prazo e alertas dos chamados — as mesmas da tela "Meus chamados"
 // do escala (o dono montou lá): prazo pela fila/categoria, "URGENTE" pela
-// última ação e "Redmine resolvido — encerre". Sem banco: usado no painel
+// última ação e "Redmine resolvido — confira". Sem banco: usado no painel
 // (navegador), no WhatsApp e no servidor.
 //
 // Dois badges por chamado (decisão do dono, 09/10/2026):
@@ -53,6 +53,9 @@ export interface SlaTicket {
   errorType?: string | null;
   lastAction?: string | null;
   redmineStatus?: string | null;
+  redmine?: string | null;
+  escalaWhere?: string | null;
+  redmineAck?: string | null;
   situation?: string | null;
   situationSince?: string | Date | null;
   pausedMs?: number | null;
@@ -98,6 +101,9 @@ export function situationBadge(t: SlaTicket, situations: Situation[] = DEFAULT_S
   return { ...sit, days, pulsing };
 }
 
+/** Marca do Redmine no momento do "encaminhar de novo". */
+export const redmineAckKey = (t: Pick<SlaTicket, "redmine" | "redmineStatus">) => `${t.redmine || ""}|${t.redmineStatus || ""}`;
+
 export function alertsFor(t: SlaTicket, situations: Situation[] = DEFAULT_SITUATIONS) {
   const days = daysOpen(t);
   const sla = t.slaOverride ?? slaDays(t);
@@ -113,7 +119,13 @@ export function alertsFor(t: SlaTicket, situations: Situation[] = DEFAULT_SITUAT
     pulsing: !paused && days !== null && days >= (sla ?? DEFAULT_SLA),
     overdue: !paused && days !== null && sla !== null && days >= sla,
     urgent: isOpenStatus(t.status) && (t.lastAction || "") === "Solicitação de Urgência",
-    canClose: isOpenStatus(t.status) && /^resolvid/i.test(t.redmineStatus || ""),
+    // "Redmine resolvido — confira" (12/12/2026: resolvido no Redmine nem sempre resolveu): só os que estão com ele
+    // (os da fila do 3N só acompanham) e some quando ele manda "encaminhar de novo" até o Redmine mudar.
+    canClose: isOpenStatus(t.status) && /^resolvid/i.test(t.redmineStatus || "") && t.escalaWhere !== "redmine" && (t.redmineAck || "") !== redmineAckKey(t),
+    /** Aberto aqui, mas em nenhuma lista do escala: talvez já encerrado no Assyst — conferir. */
+    sumiu: isOpenStatus(t.status) && t.escalaWhere === "sumiu",
+    /** Saiu da fila dele: está com o 3N / Redmine (só acompanhar). */
+    no3n: isOpenStatus(t.status) && t.escalaWhere === "redmine",
     situation: sit,
   };
 }

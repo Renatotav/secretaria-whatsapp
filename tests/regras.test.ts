@@ -1096,3 +1096,16 @@ test("Assinaturas na aba Parcelas: soma o IOF, ignora parcelada e o que não vai
     { nome: "CLAUDE", categoria: "Assinaturas", valor: 119, proximoMes: "2027-02", meses: [{ mes: "2027-02", valor: 119, iof: 4 }, { mes: "2027-03", valor: 119, iof: 4 }], ultimo: { valor: 120, mes: "2027-01" } },
   ]);
 });
+
+test("Chamado com Redmine resolvido: conferir só os que estão com ele, e some no 'encaminhar de novo' até o Redmine mudar (12/12)", async () => {
+  const { alertsFor } = await import("../src/lib/work-sla");
+  const base = { status: "aberto", openedAt: null, redmine: "303507", redmineStatus: "Resolvida" };
+  assert.equal(alertsFor({ ...base, escalaWhere: "fila" }).canClose, true);
+  assert.equal(alertsFor({ ...base, escalaWhere: "" }).canClose, true);
+  assert.equal(alertsFor({ ...base, escalaWhere: "redmine" }).canClose, false);
+  assert.equal(alertsFor({ ...base, escalaWhere: "redmine" }).no3n, true);
+  assert.equal(alertsFor({ ...base, escalaWhere: "fila", redmineAck: "303507|Resolvida" }).canClose, false);
+  assert.equal(alertsFor({ ...base, escalaWhere: "fila", redmineAck: "303507|Ag. Info.(Impl)" }).canClose, true);
+  assert.equal(alertsFor({ ...base, status: "resolvido", escalaWhere: "sumiu" }).sumiu, false);
+  assert.equal(alertsFor({ ...base, escalaWhere: "sumiu" }).sumiu, true);
+});

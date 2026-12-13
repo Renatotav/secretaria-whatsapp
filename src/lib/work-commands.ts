@@ -1,6 +1,6 @@
 import { distancia } from "./finance-taxonomy";
 import { prisma } from "./prisma";
-import { CAN_CLOSE_WHERE, upsertWorkTicket, workStats } from "./work";
+import { CAN_CLOSE_WHERE, podeConferir, upsertWorkTicket, workStats } from "./work";
 import { normalizeTicketId } from "./work-privacy";
 import { alertsFor } from "./work-sla";
 import { findSituation, getSituations, setSituation } from "./work-situations";
@@ -157,12 +157,12 @@ export async function applyWorkCommand(text: string): Promise<string | null> {
   }
 
   if (TO_CLOSE_RE.test(msg)) {
-    const list = await prisma.workTicket.findMany({ where: CAN_CLOSE_WHERE, orderBy: { openedAt: "asc" }, select: { ticketId: true, redmine: true } });
-    if (!list.length) return "💼 Nenhum chamado com Redmine resolvido esperando encerramento. 👍";
+    const list = podeConferir(await prisma.workTicket.findMany({ where: CAN_CLOSE_WHERE, orderBy: { openedAt: "asc" }, select: { ticketId: true, redmine: true, openedAt: true, status: true, redmineStatus: true, redmineAck: true, escalaWhere: true } }));
+    if (!list.length) return "💼 Nenhum chamado com Redmine resolvido para conferir. 👍";
     return [
-      `💼 *${list.length} para encerrar no Assyst* (Redmine já resolvido):`,
+      `💼 *${list.length} para conferir* (o Redmine diz resolvido — veja se resolveu mesmo):`,
       ...list.map((t) => `• *${t.ticketId}* — Redmine #${t.redmine}`),
-      `Depois de encerrar: "chamado ${list[0].ticketId} resolvido".`,
+      `Resolveu: "chamado ${list[0].ticketId} resolvido". Não resolveu: "Encaminhar de novo" no painel.`,
     ].join("\n");
   }
 
@@ -182,7 +182,7 @@ export async function applyWorkCommand(text: string): Promise<string | null> {
       .sort((x, y) => rank(x.a) - rank(y.a))
       .map(
         ({ t, a }) =>
-          `• ${a.urgent ? "🚨 *URGENTE* " : ""}*${t.ticketId}*${a.overdue ? ` ⚠ ${a.days}d` : ""}${t.status === "pendente" ? " (pendente)" : ""}${t.errorType ? ` — ${t.errorType}` : ""}${t.openedAt ? ` · desde ${fmtDate(t.openedAt)}` : ""}${a.paused ? " 🕒" : ""}${a.situation ? ` · ${a.situation.emoji} ${a.situation.name}${a.situation.days ? ` ${a.situation.days}d` : ""}` : ""}${a.canClose ? " · ⚡ Redmine resolvido, encerre" : ""}`
+          `• ${a.urgent ? "🚨 *URGENTE* " : ""}*${t.ticketId}*${a.overdue ? ` ⚠ ${a.days}d` : ""}${t.status === "pendente" ? " (pendente)" : ""}${t.errorType ? ` — ${t.errorType}` : ""}${t.openedAt ? ` · desde ${fmtDate(t.openedAt)}` : ""}${a.paused ? " 🕒" : ""}${a.situation ? ` · ${a.situation.emoji} ${a.situation.name}${a.situation.days ? ` ${a.situation.days}d` : ""}` : ""}${a.canClose ? " · ⚡ Redmine resolvido, confira" : ""}${a.sumiu ? " · 🔎 sumiu do escala, confira" : ""}${a.no3n ? " · 📮 com o 3N" : ""}`
       );
     return [`💼 *${total} chamado(s) em aberto*${total > open.length ? ` (os ${open.length} mais antigos)` : ""}:`, ...lines].join("\n");
   }

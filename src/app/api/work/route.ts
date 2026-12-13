@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAuthenticated } from "@/lib/auth";
 import { CAN_CLOSE_WHERE, upsertWorkTicket, workProductivity, workStats } from "@/lib/work";
-import { alertsFor } from "@/lib/work-sla";
+import { alertsFor, redmineAckKey } from "@/lib/work-sla";
 import { getSituations, setSituation } from "@/lib/work-situations";
 import { maskPersonalData, normalizeTicketId } from "@/lib/work-privacy";
 
@@ -23,6 +23,7 @@ export async function GET(request: Request) {
   });
   const situations = await getSituations();
   if (f === "atrasados") tickets = tickets.filter((t) => alertsFor(t, situations).overdue);
+  if (f === "encerrar") tickets = tickets.filter((t) => alertsFor(t, situations).canClose);
   // Imagens anexadas (só os dados para listar; o arquivo vem por /api/work/attachment).
   const atts = await prisma.workAttachment.findMany({
     where: { ticketId: { in: tickets.map((t) => t.ticketId) } },
@@ -54,6 +55,14 @@ export async function POST(request: Request) {
       const notes = maskPersonalData(String(body.notes ?? "").trim());
       if (notes.length > 8000) throw new Error("Anotação muito grande (máximo 8.000 letras)");
       await prisma.workTicket.update({ where: { ticketId: normalizeTicketId(String(body.ticketId || "")) }, data: { notes } });
+      return NextResponse.json({ ok: true });
+    }
+    // "Encaminhar de novo": o Redmine diz resolvido, mas não resolveu. O aviso some até o Redmine mudar.
+    if (body?.action === "reencaminhar") {
+      const id = normalizeTicketId(String(body.ticketId || ""));
+      const t = await prisma.workTicket.findUnique({ where: { ticketId: id }, select: { redmine: true, redmineStatus: true } });
+      if (!t) throw new Error("Chamado não encontrado");
+      await prisma.workTicket.update({ where: { ticketId: id }, data: { redmineAck: redmineAckKey(t) } });
       return NextResponse.json({ ok: true });
     }
     if (body?.action === "adjust") {
