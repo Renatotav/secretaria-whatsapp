@@ -52,15 +52,18 @@ const clean = (v: unknown, max = 2000) => (typeof v === "string" ? maskPersonalD
 export async function queueSplit(): Promise<{ naFila: number; no3n: number; encerrarAqui: number }> {
   const rows = await prisma.workTicket.findMany({ select: { status: true, sheetStatus: true, escalaWhere: true } });
   let naFila = 0, no3n = 0, encerrarAqui = 0;
+  // O escala manda (13/12/2026): fila = os que estão com ele lá; 3N = fila do Redmine. Sem cópia do escala, vale a planilha.
+  if (rows.some((t) => t.escalaWhere)) {
+    for (const t of rows) {
+      if (t.status !== "aberto" && t.status !== "pendente") continue;
+      if (t.escalaWhere === "fila") naFila++;
+      else if (t.escalaWhere === "redmine") no3n++;
+    }
+    return { naFila, no3n, encerrarAqui };
+  }
   for (const t of rows) {
     const st = (t.sheetStatus || "").toUpperCase();
     const aberto = t.status === "aberto" || t.status === "pendente";
-    // O escala manda (12/12/2026): com ele = fila; com o 3N = Redmine. Sem informação do escala, vale a planilha.
-    if (aberto && t.escalaWhere) {
-      if (t.escalaWhere === "redmine") no3n++;
-      else naFila++;
-      continue;
-    }
     if (/AGUARD|PENDENT|REL[OÓ]GIO/.test(st) || (!st && aberto)) naFila++;
     else if (aberto && /^ATRIBU/.test(st) && /3N/.test(st)) no3n++;
     else if (aberto && /^ENCERRAD/.test(st)) encerrarAqui++;
