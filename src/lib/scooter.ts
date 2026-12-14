@@ -67,13 +67,16 @@ function readingFrom(text: string) {
 }
 
 // "ontem", "anteontem", "dia 24", "dia 24/10" → meio-dia desse dia (horário de Brasília).
-const DAY_RE = /\b(anteontem|ontem|dia\s+(\d{1,2})(?:\/(\d{1,2}))?)\b/i;
-function dayFrom(t: string): Date | null {
+const DAY_RE = /\b(anteontem|ontem|dia\s+(\d{1,2})(?:\/(\d{1,2}))?|(domingo|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado)(?:-feira)?)\b/i;
+const SEMANA = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
+export function dayFrom(t: string): Date | null {
   const m = t.match(DAY_RE);
   if (!m) return null;
   const d = todayBRT();
   if (/^anteontem$/i.test(m[1])) d.setDate(d.getDate() - 2);
   else if (/^ontem$/i.test(m[1])) d.setDate(d.getDate() - 1);
+  // "sexta" = a última sexta antes de hoje (1 a 7 dias atrás; 14/12/2026).
+  else if (m[4]) d.setDate(d.getDate() - (((d.getDay() - SEMANA.indexOf(m[4].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""))) + 6) % 7) - 1);
   else {
     const day = Number(m[2]), month = m[3] ? Number(m[3]) - 1 : d.getMonth();
     if (day < 1 || day > 31 || month > 11) return null;

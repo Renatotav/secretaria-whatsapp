@@ -1139,3 +1139,16 @@ test("Redmines parados: conta da mudança mais nova (Redmine ou fila do 3N) e ig
   assert.deepEqual(r.parados.map((x) => [x.numero, x.dias_sem_mudar]), [["B", 66]]);
   assert.deepEqual(r.semData, ["D"]);
 });
+
+test("Scooter: 'foi de sexta' = a última sexta antes de hoje (14/12)", async () => {
+  const { dayFrom } = await import("../src/lib/scooter");
+  const { todayBRT } = await import("../src/lib/dates");
+  const hoje = todayBRT();
+  for (const [nome, dow] of [["sexta", 5], ["sábado", 6], ["terça-feira", 2], ["domingo", 0]] as const) {
+    const d = new Date(dayFrom(`scooter foi de ${nome}`)!.getTime() - 3 * 3_600_000);
+    const atras = Math.round((hoje.getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400_000);
+    assert.equal(d.getDay(), dow, nome);
+    assert.ok(atras >= 1 && atras <= 7, `${nome}: ${atras} dias`);
+  }
+  assert.equal(dayFrom("scooter 210 km"), null);
+});
