@@ -25,7 +25,13 @@ export async function POST(request: Request) {
   }
   let msg = "";
   if (body.state === "down") {
-    msg = `⚠️ A ponte da tomada da scooter caiu há ${minutos} min — não consigo ler a tomada. O Fire TV está ligado e no Wi-Fi? (Se a tomada mudou de IP, me avise.)`;
+    // "ponte": o vigia testou o roteador de casa pela ponte (17/12/2026). true = é a tomada; false = é o Fire TV.
+    msg =
+      body.ponte === true
+        ? `⚠️ A tomada da scooter não responde há ${minutos} min, mas a ponte (Fire TV) está ok. A tomada saiu do Wi-Fi ou travou: abra o app Tapo; se não aparecer online, tire da parede e ligue de novo.`
+        : body.ponte === false
+          ? `⚠️ A ponte da tomada (Fire TV) caiu há ${minutos} min: nem o roteador de casa responde. O Fire TV está ligado e no Wi-Fi?`
+          : `⚠️ A ponte da tomada da scooter caiu há ${minutos} min — não consigo ler a tomada. O Fire TV está ligado e no Wi-Fi? (Se a tomada mudou de IP, me avise.)`;
   } else if (body.state === "up") {
     msg = `✅ A ponte da tomada voltou${minutos ? ` (ficou ${minutos} min fora)` : ""}. Já estou vigiando as cargas de novo.`;
   } else return NextResponse.json({ error: "state deve ser down ou up" }, { status: 400 });
