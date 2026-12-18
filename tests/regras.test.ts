@@ -1152,3 +1152,11 @@ test("Scooter: 'foi de sexta' = a última sexta antes de hoje (14/12)", async ()
   }
   assert.equal(dayFrom("scooter 210 km"), null);
 });
+
+test("Dica da compra: elogiar comida do perfil que não está na nota é descartado (18/12)", async () => {
+  const { citaForaDaNota } = await import("../src/lib/dica-compra");
+  const nota = ["SALG MILHO DORITOS 75G", "SALG BACONZITOS 86G", "BISC COOKIES PIRAQUE 80G"];
+  assert.equal(citaForaDaNota("Cara, boa escolha de cuscuz, ovo e frango, e o mingau de aveia com maçã é ótimo.", nota), true);
+  assert.equal(citaForaDaNota("Pra próxima, troca o Doritos por pipoca de panela. Vale somar mais ovo na semana.", nota), false);
+  assert.equal(citaForaDaNota("Boa a aveia em flocos!", ["AVEIA QUAKER FLOCOS 450G", "BANANA"]), false);
+});
