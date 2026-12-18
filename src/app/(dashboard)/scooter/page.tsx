@@ -56,11 +56,21 @@ export default function ScooterPage() {
   const [d, setD] = useState<Dados | null>(null);
   const [erro, setErro] = useState(false);
 
+  // Atualiza sozinha: a cada 30 s com a aba à vista e ao voltar para ela (a carga aparece logo que termina; 17/12/2026).
   useEffect(() => {
-    fetch("/api/scooter/painel")
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then(setD)
-      .catch(() => setErro(true));
+    let primeira = true;
+    const carregar = () => {
+      if (document.hidden) return;
+      fetch("/api/scooter/painel", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((x) => { setD(x); setErro(false); })
+        .catch(() => { if (primeira) setErro(true); }) // falha numa atualização mantém o que já está na tela
+        .finally(() => { primeira = false; });
+    };
+    carregar();
+    const t = setInterval(carregar, 30_000);
+    document.addEventListener("visibilitychange", carregar);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", carregar); };
   }, []);
 
   return (
