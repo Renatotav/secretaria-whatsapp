@@ -1142,13 +1142,13 @@ test("Redmines parados: conta da mudança mais nova (Redmine ou fila do 3N) e ig
 
 test("Scooter: 'foi de sexta' = a última sexta antes de hoje (14/12)", async () => {
   const { dayFrom } = await import("../src/lib/scooter");
-  const { todayBRT } = await import("../src/lib/dates");
-  const hoje = todayBRT();
+  // Compara com "ontem" (mesma representação de data), independente do fuso de quem roda o teste.
+  const ontem = dayFrom("scooter foi ontem")!.getTime();
+  const dowHoje = new Date(Date.now() - 3 * 3_600_000).getUTCDay();
   for (const [nome, dow] of [["sexta", 5], ["sábado", 6], ["terça-feira", 2], ["domingo", 0]] as const) {
-    const d = new Date(dayFrom(`scooter foi de ${nome}`)!.getTime() - 3 * 3_600_000);
-    const atras = Math.round((hoje.getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400_000);
-    assert.equal(d.getDay(), dow, nome);
+    const atras = Math.round((ontem - dayFrom(`scooter foi de ${nome}`)!.getTime()) / 86400_000) + 1;
     assert.ok(atras >= 1 && atras <= 7, `${nome}: ${atras} dias`);
+    assert.equal((dowHoje - atras + 14) % 7, dow, nome);
   }
   assert.equal(dayFrom("scooter 210 km"), null);
 });
