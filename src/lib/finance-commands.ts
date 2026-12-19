@@ -86,7 +86,7 @@ const MULTI_VERB = String.raw`(?:me\s+lembr[ae]|lembr[ae]-?me|registra|anota|lan
 export function splitRequests(text: string): string[] {
   const pieces = text
     // "almoço 25 no pix e uber 18 no cartão": também quebra antes de "nome + valor" (17/11 o uber sumia).
-    .split(new RegExp(String.raw`\n+|;\s*|,\s*(?=${MULTI_VERB}\b)|\s+e\s+(?=${MULTI_VERB}\b)|(?:,|\s+e)\s+(?=\p{L}[\p{L}\s]{1,30}?\s(?:r\$\s*)?\d)`, "iu"))
+    .split(new RegExp(String.raw`\n+|;\s*|,\s*(?=${MULTI_VERB}\b)|\s+e\s+(?=${MULTI_VERB}\b)|(?:,|\s+e)\s+(?=\p{L}[\p{L}\s]{1,30}?\s(?:r\$\s*)?\d)|(?<=\p{L})\s+(?=\d+(?:[.,]\d{1,2})?\s*reais\s+\p{L})`, "iu"))
     .map((p) => p.trim().replace(/[.!]+$/, "").trim())
     .filter(Boolean);
   if (pieces.length < 2 || pieces.length > 6) return [];
@@ -94,7 +94,9 @@ export function splitRequests(text: string): string[] {
     p.length <= 120 &&
     (new RegExp(String.raw`^${MULTI_VERB}\b`, "i").test(p) ||
       (/\b(scooter|moto)\b/i.test(p) && /\d/.test(p)) ||
-      /^[\p{L}\s]{2,40}?\s(?:de\s+|no\s+|na\s+)?(?:r\$\s*)?\d+(?:[.,]\d{1,2})?\b/iu.test(p));
+      /^[\p{L}\s]{2,40}?\s(?:de\s+|no\s+|na\s+)?(?:r\$\s*)?\d+(?:[.,]\d{1,2})?\b/iu.test(p) ||
+      // "48 reais cerveja … 22 reais almoço" (duas mensagens que chegaram juntas; 18/12/2026)
+      /^\d+(?:[.,]\d{1,2})?\s*reais\s+\p{L}/iu.test(p));
   if (!pieces.every(pedido)) return [];
   // Gasto alto (≥ R$ 500) pede "sim": manda sozinho, senão o "sim" se perde entre os pedidos.
   if (pieces.some((p) => [...p.matchAll(/\d+(?:\.\d{3})*(?:,\d{1,2})?/g)].some((m) => parseBrNumber(m[0]) >= HIGH_VALUE && !/km\b/i.test(p)))) return [];

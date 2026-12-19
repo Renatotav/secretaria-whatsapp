@@ -38,6 +38,9 @@ test("vários pedidos numa mensagem só separam quando cada pedaço é um pedido
   assert.deepEqual(splitRequests("Gastei 25 no mercado, registra 120 km na scooter e me lembra de calibrar sábado"),
     ["Gastei 25 no mercado", "registra 120 km na scooter", "me lembra de calibrar sábado"]);
   assert.deepEqual(splitRequests("gastei 30 no uber e 20 na padaria"), []); // "20 na padaria" não é pedido sozinho
+  // Duas mensagens que chegaram juntas (18/12/2026): o almoço sumia.
+  assert.deepEqual(splitRequests("48 reais cerveja Ze Alberto cartão de crédito 22 reais almoço"), ["48 reais cerveja Ze Alberto cartão de crédito", "22 reais almoço"]);
+  assert.deepEqual(splitRequests("48 reais cerveja"), []);
   assert.deepEqual(splitRequests("gastei 600 na tv e anota 120 km na scooter"), []); // gasto alto vai sozinho (pede "sim")
 });
 
