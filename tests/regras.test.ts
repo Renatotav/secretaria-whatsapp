@@ -1163,3 +1163,10 @@ test("Dica da compra: elogiar comida do perfil que não está na nota é descart
   assert.equal(citaForaDaNota("Pra próxima, troca o Doritos por pipoca de panela. Vale somar mais ovo na semana.", nota), false);
   assert.equal(citaForaDaNota("Boa a aveia em flocos!", ["AVEIA QUAKER FLOCOS 450G", "BANANA"]), false);
 });
+
+test("Erro da Evolution: página HTML do proxy vira frase curta (20/12)", async () => {
+  const { resumoErro } = await import("../src/lib/evolution");
+  assert.equal(resumoErro(502, "<!DOCTYPE html>\n<html lang=\"en\"><head>…"), "o servidor do WhatsApp falhou por um instante");
+  assert.equal(resumoErro(400, '{"message":"bad"}'), '{"message":"bad"}');
+  assert.equal(resumoErro(500, "x".repeat(500)).length, 200);
+});

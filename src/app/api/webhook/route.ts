@@ -215,7 +215,7 @@ export async function POST(request: Request) {
         }
       } catch (err) {
         console.error("[webhook] falha ao processar imagem", err);
-        await notifyOwner(config, `⚠️ Falha ao processar a imagem: ${err instanceof Error ? err.message : "erro desconhecido"}`);
+        await notifyOwner(config, `⚠️ Falha ao processar a imagem: ${err instanceof Error ? err.message.replace(/^Evolution API error \d+: /, "") : "erro desconhecido"}. Manda de novo daqui a pouco.`);
       }
       return NextResponse.json({ ok: true });
     }

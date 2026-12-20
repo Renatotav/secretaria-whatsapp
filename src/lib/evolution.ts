@@ -13,8 +13,7 @@ async function evolutionFetch(url: string, init: RequestInit): Promise<Response>
     throw new Error(`Falha ao conectar na Evolution API (${url}): ${err instanceof Error ? err.message : err}`);
   }
   if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`Evolution API error ${response.status}: ${body}`);
+    throw Object.assign(new Error(`Evolution API error ${response.status}: ${resumoErro(response.status, await response.text())}`), { status: response.status });
   }
   return response;
 }
@@ -127,6 +126,12 @@ export interface MediaBase64Result {
   base64: string;
 }
 
+/** Página HTML de erro do proxy (502 do EasyPanel) vira uma frase; o resto é cortado (20/12/2026: chegou HTML no WhatsApp). */
+export function resumoErro(status: number, body: string): string {
+  if (/^\s*</.test(body)) return status >= 500 ? "o servidor do WhatsApp falhou por um instante" : "resposta inesperada do servidor do WhatsApp";
+  return body.replace(/\s+/g, " ").slice(0, 200);
+}
+
 export async function getBase64FromMediaMessage(
   evolutionUrl: string,
   evolutionApiKey: string,
@@ -134,18 +139,28 @@ export async function getBase64FromMediaMessage(
   messageId: string
 ): Promise<MediaBase64Result> {
   const url = `${evolutionUrl}/chat/getBase64FromMediaMessage/${instanceId}`;
-  const response = await evolutionFetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      apikey: evolutionApiKey,
-    },
-    body: JSON.stringify({
-      message: { key: { id: messageId } },
-      convertToMp4: false,
-    }),
-  });
-  return response.json();
+  // Baixar a mídia não muda nada: em falha passageira (5xx, sem resposta) tenta de novo após 2 s e 5 s.
+  for (const espera of [2_000, 5_000, 0]) {
+    try {
+      const response = await evolutionFetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: evolutionApiKey,
+        },
+        body: JSON.stringify({
+          message: { key: { id: messageId } },
+          convertToMp4: false,
+        }),
+      });
+      return await response.json();
+    } catch (err) {
+      const status = (err as { status?: number }).status;
+      if (!espera || (status !== undefined && status < 500)) throw err;
+      await new Promise((r) => setTimeout(r, espera));
+    }
+  }
+  throw new Error("inalcançável");
 }
 
 export interface EvolutionInstance {
