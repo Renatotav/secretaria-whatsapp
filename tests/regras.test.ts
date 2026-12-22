@@ -1170,3 +1170,13 @@ test("Erro da Evolution: página HTML do proxy vira frase curta (20/12)", async 
   assert.equal(resumoErro(400, '{"message":"bad"}'), '{"message":"bad"}');
   assert.equal(resumoErro(500, "x".repeat(500)).length, 200);
 });
+
+test("Pagamento dividido na legenda: 'vr 45,43 e 73,27 credito' (22/12)", async () => {
+  const { parseSplit } = await import("../src/lib/finance-split");
+  const r = parseSplit("vr 45,43 e 73,27 credito", 118.7) as { amount: number; account: string; paymentMethod: string }[];
+  assert.deepEqual(r.map((p) => [p.amount, p.account, p.paymentMethod]), [[45.43, "VR", "ticket"], [73.27, "Principal", "cartão"]]);
+  const v = parseSplit("100 no VR e 80 no cartão", 180) as { amount: number }[];
+  assert.deepEqual(v.map((p) => p.amount), [100, 80]);
+  assert.equal(parseSplit("mercado", 50), null);
+  assert.equal(parseSplit("almoço 25 no pix", 25), null); // uma parte só não é divisão
+});

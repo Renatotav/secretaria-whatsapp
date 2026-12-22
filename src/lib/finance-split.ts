@@ -25,8 +25,18 @@ export function splitMethod(raw: string): { paymentMethod: string; account: stri
 export function parseSplit(text: string, total: number): SplitPart[] | { erro: string } | null {
   const t = text.toLowerCase();
   const parts: SplitPart[] = [];
-  const re = new RegExp(String.raw`(?:r\$\s*)?${NUMBER_PART}\s*(?:reais\s*)?(?:no|na|em|de|pelo|pela)\s+(${SPLIT_METHOD})\b`, "gi");
-  for (const m of t.matchAll(re)) parts.push({ amount: Math.round(parseBrNumber(m[1]) * 100) / 100, ...splitMethod(m[2]) });
+  // "100 no VR", "73,27 crédito" (sem "no") e "VR 45,43" (meio antes do valor; legenda dele de 22/12/2026).
+  const usados = new Set<number>(); // posição do número: cada valor conta uma vez só
+  const depois = new RegExp(String.raw`(?:r\$\s*)?${NUMBER_PART}\s*(?:reais\s*)?(?:(?:no|na|em|de|pelo|pela)\s+)?(${SPLIT_METHOD})\b`, "gi");
+  const antes = new RegExp(String.raw`\b(${SPLIT_METHOD})\s*:?\s+(?:r\$\s*)?${NUMBER_PART}`, "gi");
+  const achados: { pos: number; amount: number; metodo: string }[] = [];
+  for (const m of t.matchAll(depois)) achados.push({ pos: m.index! + m[0].indexOf(m[1]), amount: parseBrNumber(m[1]), metodo: m[2] });
+  for (const m of t.matchAll(antes)) achados.push({ pos: m.index! + m[0].lastIndexOf(m[2]), amount: parseBrNumber(m[2]), metodo: m[1] });
+  for (const a of achados.sort((x, y) => x.pos - y.pos)) {
+    if (usados.has(a.pos)) continue;
+    usados.add(a.pos);
+    parts.push({ amount: Math.round(a.amount * 100) / 100, ...splitMethod(a.metodo) });
+  }
   const resto = t.match(new RegExp(String.raw`(?:o\s+)?resto\s+(?:no|na|em|de|pelo|pela)\s+(${SPLIT_METHOD})\b`, "i"));
   if (!parts.length || (parts.length < 2 && !resto)) return null;
   const soma = parts.reduce((a, p) => a + p.amount, 0);
