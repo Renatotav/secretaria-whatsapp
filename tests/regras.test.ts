@@ -355,6 +355,16 @@ test("manual: material do PJeBot pesa menos que o manual revisado e é citado se
   assert.match(contextoParaIA([r[1]]), /material do PJeBot/);
 });
 
+test("manual: Redmines resolvidos vão à parte (até 2) e não tiram trecho do manual", async () => {
+  const { buscarManuais, contextoParaIA } = await import("../src/lib/busca-manuais");
+  const t = (id: string, base: string, titulo: string) => ({ id, nota: id, manual: "m", arquivo: "a.pdf", tipo: base === "redmine" ? "caso" : "pagina", paginas: base === "redmine" ? [] : [1], titulo, texto: titulo, base }) as never;
+  const base = [t("m1", "plantao", "remeter processo ao orgao de origem"), ...[1, 2, 3, 4].map((i) => t(`r${i}`, "redmine", `erro ao remeter processo ao orgao de origem ${i}`))];
+  const r = buscarManuais("erro ao remeter processo ao orgao de origem", base, 1);
+  assert.deepEqual(r.map((a) => a.trecho.id).slice(0, 1), ["m1"]);
+  assert.equal(r.filter((a) => (a.trecho as { base?: string }).base === "redmine").length, 2);
+  assert.match(contextoParaIA(r), /Redmine resolvido pela equipe do PJe/);
+});
+
 test("manual: trecho do Regimento Interno é citado pelo artigo e página do PDF", async () => {
   const { contextoParaIA } = await import("../src/lib/busca-manuais");
   const t = { id: "r", nota: "RITJCE-2026", manual: "Regimento Interno do TJCE", arquivo: "r.pdf", tipo: "regimento", paginas: [12, 13], titulo: "Art. 4º — LIVRO I", texto: "Art. 4º. Compõem o Tribunal", base: "regimento" } as never;

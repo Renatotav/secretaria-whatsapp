@@ -138,7 +138,7 @@ const PESO_TIPO: Record<Trecho["tipo"], number> = {
 
 // Material do PJeBot (texto que o Copilot tirou dos PDFs, 12/2026) pesa um pouco menos que os manuais revisados,
 // senão um infográfico parecido tira do top 6 a página certa do manual do plantão.
-// O Regimento Interno (12/2026) é norma, não passo a passo do sistema: mesmo peso menor, para não passar na frente dos manuais.
+// O Regimento Interno (12/2026) entra com peso 1; quando a pergunta cita o regimento, o peso dele dobra (querRegimento).
 const PESO_BASE: Record<string, number> = { pjebot: 0.8, regimento: 1 };
 
 interface Indice {
@@ -147,7 +147,9 @@ interface Indice {
   media: number;
 }
 
-let cache: Indice | null = null;
+// Um índice por grupo: os Redmines resolvidos (15 mil, 12/2026) têm índice próprio, senão mudam a estatística
+// das palavras e tiram dos manuais a página certa (provas caíram de 10/10 para 7/10 com tudo junto).
+const caches = new Map<string, Indice>();
 
 /** Texto que entra na busca: título conta 2x, e o nome do manual também entra (grau, interno/externo, cível/criminal). */
 function textoDeBusca(t: Trecho): string {
@@ -155,7 +157,7 @@ function textoDeBusca(t: Trecho): string {
   return `${t.titulo} ${t.titulo} ${manual} ${t.texto}`;
 }
 
-export function montarIndice(trechos: Trecho[]): Indice {
+export function montarIndice(trechos: Trecho[], grupo = "manuais"): Indice {
   const docs = trechos.map((trecho) => {
     const ws = termos(textoDeBusca(trecho));
     const tf = new Map<string, number>();
@@ -165,18 +167,15 @@ export function montarIndice(trechos: Trecho[]): Indice {
   const df = new Map<string, number>();
   for (const d of docs) for (const w of d.tf.keys()) df.set(w, (df.get(w) ?? 0) + 1);
   const media = docs.reduce((s, d) => s + d.len, 0) / Math.max(1, docs.length);
-  cache = { docs, df, media };
-  return cache;
+  const idx = { docs, df, media };
+  caches.set(grupo, idx);
+  return idx;
 }
 
-export function buscarManuais(pergunta: string, trechos: Trecho[], k = 6): Achado[] {
-  const idx = cache && cache.docs.length === trechos.length ? cache : montarIndice(trechos);
-  const q = [...new Set(termos(pergunta, true))];
+function pontuar(idx: Indice, q: string[], querRegimento: boolean): Achado[] {
   const N = idx.docs.length;
   const k1 = 1.2;
   const b = 0.6;
-  // Pergunta que cita o regimento ("pelo regimento…", "o que diz o RI") quer a norma, não o manual (12/2026).
-  const querRegimento = /\bregiment|\bri ?tjce\b/.test(normalizar(pergunta));
   const res: Achado[] = [];
   for (const d of idx.docs) {
     let s = 0;
@@ -189,12 +188,30 @@ export function buscarManuais(pergunta: string, trechos: Trecho[], k = 6): Achad
     }
     if (s > 0) res.push({ trecho: d.trecho, pontos: s * PESO_TIPO[d.trecho.tipo] * (PESO_BASE[d.trecho.base ?? ""] ?? 1) * (querRegimento && d.trecho.base === "regimento" ? 2 : 1) });
   }
-  res.sort((x, y) => y.pontos - x.pontos);
+  return res.sort((x, y) => y.pontos - x.pontos);
+}
+
+const indice = (grupo: string, trechos: Trecho[]) => {
+  const c = caches.get(grupo);
+  return c && c.docs.length === trechos.length ? c : montarIndice(trechos, grupo);
+};
+
+/** Até 2 Redmines resolvidos parecidos vão junto, além dos k trechos dos manuais. */
+const MAX_REDMINES = 2;
+
+export function buscarManuais(pergunta: string, trechos: Trecho[], k = 6): Achado[] {
+  const q = [...new Set(termos(pergunta, true))];
+  // Pergunta que cita o regimento ("pelo regimento…", "o que diz o RI") quer a norma, não o manual (12/2026).
+  const querRegimento = /\bregiment|\bri ?tjce\b/.test(normalizar(pergunta));
+  const manuais = trechos.filter((t) => t.base !== "redmine");
+  const redmines = trechos.filter((t) => t.base === "redmine");
+  const res = manuais.length ? pontuar(indice("manuais", manuais), q, querRegimento) : [];
+  const casos = redmines.length ? pontuar(indice("redmine", redmines), q, false).slice(0, MAX_REDMINES) : [];
   const top = res.slice(0, k);
   // Divergência do manual sobre uma página que veio na busca vai junto, senão a IA afirma as duas versões como certas (13/11).
   const mesmaPagina = (t: Trecho) => top.some((a) => a.trecho.arquivo === t.arquivo && a.trecho.paginas.some((p) => t.paginas.includes(p)));
   const incertos = res.filter((a) => a.trecho.tipo === "incerto" && !top.includes(a) && mesmaPagina(a.trecho)).slice(0, 2);
-  return [...top, ...incertos];
+  return [...top, ...incertos, ...casos];
 }
 
 /** Monta o bloco de contexto para a IA: cada trecho com manual, arquivo e páginas. */
@@ -209,6 +226,8 @@ export function contextoParaIA(achados: Achado[]): string {
       const pags =
         t.tipo === "tarefa"
           ? "resumo sem página própria (cite os manuais e páginas do 'Onde ver')"
+          : t.base === "redmine"
+            ? "Redmine resolvido pela equipe do PJe (não é manual; sem página)"
           : t.tipo === "caso"
             ? "caso real do suporte, não é manual (as páginas citadas no texto são dos manuais indicados)"
             : t.tipo === "treinamento"
