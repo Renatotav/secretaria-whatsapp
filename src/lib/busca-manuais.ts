@@ -13,6 +13,8 @@ export interface Trecho {
   paginas: number[];
   titulo: string;
   texto: string;
+  /** Base de origem na tabela ManualTrecho (plantao, geral, pjebot). */
+  base?: string;
 }
 
 export interface Achado {
@@ -81,6 +83,8 @@ const SINONIMOS: [RegExp, string][] = [
   [/\bdelegado\b|\bdelegacia\b|\bpolicia\b/, " autoridade policial delegacia policia civil "],
   [/\bperfil\b|\bpapel\b/, " perfil perfis papel "],
   [/\boficial de justica\b/, " mandado ceman central mandados "],
+  // "antes do oficial devolver" / "aguardar devolução do mandado" (12/2026: perdia para as páginas de remessa).
+  [/\bdevolu\w* (do )?mandado\b|\boficial devolv|\bdevolv\w* (o )?mandado\b/, " aguardar devolucao mandado finalizar movimentar antes "],
   // O manual escreve "MP"; o usuário, "ministério público" ou "promotor" (13/11).
   [/\bministerio publico\b|\bpromotor/, " mp "],
   // "a vara não consegue movimentar" = processo esperando o plantão devolver (13/11).
@@ -129,6 +133,10 @@ const PESO_TIPO: Record<Trecho["tipo"], number> = {
   visao: 0.7,
 };
 
+// Material do PJeBot (texto que o Copilot tirou dos PDFs, 12/2026) pesa um pouco menos que os manuais revisados,
+// senão um infográfico parecido tira do top 6 a página certa do manual do plantão.
+const PESO_BASE: Record<string, number> = { pjebot: 0.8 };
+
 interface Indice {
   docs: { trecho: Trecho; tf: Map<string, number>; len: number }[];
   df: Map<string, number>;
@@ -173,7 +181,7 @@ export function buscarManuais(pergunta: string, trechos: Trecho[], k = 6): Achad
       const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
       s += (idf * f * (k1 + 1)) / (f + k1 * (1 - b + (b * d.len) / idx.media));
     }
-    if (s > 0) res.push({ trecho: d.trecho, pontos: s * PESO_TIPO[d.trecho.tipo] });
+    if (s > 0) res.push({ trecho: d.trecho, pontos: s * PESO_TIPO[d.trecho.tipo] * (PESO_BASE[d.trecho.base ?? ""] ?? 1) });
   }
   res.sort((x, y) => y.pontos - x.pontos);
   const top = res.slice(0, k);
@@ -199,6 +207,8 @@ export function contextoParaIA(achados: Achado[]): string {
             ? "caso real do suporte, não é manual (as páginas citadas no texto são dos manuais indicados)"
             : t.tipo === "treinamento"
               ? "treinamento oficial (sem página)"
+              : t.base === "pjebot" && !t.paginas.length
+              ? "material do PJeBot (infográfico ou manual oficial, sem página)"
               : t.tipo === "boletim"
               ? `boletim oficial posterior aos manuais, pág. ${t.paginas.join(", ") || 1}`
               : t.paginas.length ? `pág. ${t.paginas.map(pag).join(", ")}` : "sem página";

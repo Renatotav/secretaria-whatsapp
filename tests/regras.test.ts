@@ -346,6 +346,15 @@ test("manual: divergência do manual sobre página que veio na busca vai junto",
   assert.deepEqual(ids, ["p4", "inc4"]);
 });
 
+test("manual: material do PJeBot pesa menos que o manual revisado e é citado sem página", async () => {
+  const { buscarManuais, contextoParaIA } = await import("../src/lib/busca-manuais");
+  const t = (id: string, base: string) =>
+    ({ id, nota: id, manual: "M " + id, arquivo: "a.pdf", tipo: "pagina", paginas: [], titulo: "mandado", texto: "expedir mandado oficial", base }) as never;
+  const r = buscarManuais("expedir mandado", [t("bot", "pjebot"), t("plantao", "plantao")]);
+  assert.deepEqual(r.map((a) => a.trecho.id), ["plantao", "bot"]);
+  assert.match(contextoParaIA([r[1]]), /material do PJeBot/);
+});
+
 test("manual: págs. 21 a 23 do manual externo 1G avisam que o rodapé impresso diz 20", async () => {
   const { contextoParaIA } = await import("../src/lib/busca-manuais");
   const t = (nota: string, paginas: number[]) => ({ trecho: { id: "x", nota, manual: "M", arquivo: "a.pdf", tipo: "pagina", paginas, titulo: "T", texto: "..." }, pontos: 1 }) as never;
