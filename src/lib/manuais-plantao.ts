@@ -5,6 +5,7 @@
  */
 import { prisma } from "./prisma";
 import { buscarManuais, contextoParaIA, type Trecho } from "./busca-manuais";
+import { maskPersonalData } from "./work-privacy";
 
 let cache: { trechos: Trecho[]; at: number } | null = null;
 const TTL_MS = 10 * 60_000; // base nova carregada vale em até 10 min, sem reiniciar
@@ -12,9 +13,15 @@ const TTL_MS = 10 * 60_000; // base nova carregada vale em até 10 min, sem rein
 async function trechosDoBanco(): Promise<Trecho[]> {
   if (cache && Date.now() - cache.at < TTL_MS) return cache.trechos;
   const rows = await prisma.manualTrecho.findMany({ where: { base: { in: ["plantao", "geral", "pjebot", "regimento", "redmine"] } }, orderBy: { id: "asc" } });
-  const trechos = rows.map((r) => ({ ...r, tipo: r.tipo as Trecho["tipo"] }));
+  const trechos = rows.map((r) => (r.base === "redmine" ? limparRedmine({ ...r, tipo: r.tipo as Trecho["tipo"] }) : { ...r, tipo: r.tipo as Trecho["tipo"] }));
   cache = { trechos, at: Date.now() };
   return trechos;
+}
+
+/** Redmine vem do chamado real: já foi limpo antes de carregar, e passa de novo na máscara antes de ir para a IA. */
+export function limparRedmine(t: Trecho): Trecho {
+  const cnj = (x: string) => x.replace(/(?<!\d)\d{7}-?\d{2}\.?\d{4}\.?\d\.?\d{2}\.?\d{4}(?!\d)/g, "[processo]");
+  return { ...t, titulo: maskPersonalData(cnj(t.titulo)), texto: maskPersonalData(cnj(t.texto)) };
 }
 
 export const SYSTEM_MANUAL = `Você é a assistente do Renato no atendimento do PJe do TJCE. O Renato É o suporte do PJe (Suporte Operacional do PJe / atendimento do TJCE) e está atendendo um usuário (servidor, magistrado ou advogado) com dúvida sobre o PJe (o Plantão Judiciário e os outros manuais e treinamentos do PJe). Nunca mande o usuário procurar o Suporte Operacional do PJe, o balcão virtual de suporte ou abrir chamado: ele já está falando com o suporte.

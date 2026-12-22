@@ -149,7 +149,8 @@ interface Indice {
 
 // Um índice por grupo: os Redmines resolvidos (15 mil, 12/2026) têm índice próprio, senão mudam a estatística
 // das palavras e tiram dos manuais a página certa (provas caíram de 10/10 para 7/10 com tudo junto).
-const caches = new Map<string, Indice>();
+// Preso à lista carregada (não ao tamanho): base recarregada com o mesmo número de trechos refaz o índice.
+const caches = new WeakMap<Trecho[], { manuais: Indice; redmine: Indice }>();
 
 /** Texto que entra na busca: título conta 2x, e o nome do manual também entra (grau, interno/externo, cível/criminal). */
 function textoDeBusca(t: Trecho): string {
@@ -157,7 +158,7 @@ function textoDeBusca(t: Trecho): string {
   return `${t.titulo} ${t.titulo} ${manual} ${t.texto}`;
 }
 
-export function montarIndice(trechos: Trecho[], grupo = "manuais"): Indice {
+export function montarIndice(trechos: Trecho[]): Indice {
   const docs = trechos.map((trecho) => {
     const ws = termos(textoDeBusca(trecho));
     const tf = new Map<string, number>();
@@ -167,9 +168,7 @@ export function montarIndice(trechos: Trecho[], grupo = "manuais"): Indice {
   const df = new Map<string, number>();
   for (const d of docs) for (const w of d.tf.keys()) df.set(w, (df.get(w) ?? 0) + 1);
   const media = docs.reduce((s, d) => s + d.len, 0) / Math.max(1, docs.length);
-  const idx = { docs, df, media };
-  caches.set(grupo, idx);
-  return idx;
+  return { docs, df, media };
 }
 
 function pontuar(idx: Indice, q: string[], querRegimento: boolean): Achado[] {
@@ -191,10 +190,14 @@ function pontuar(idx: Indice, q: string[], querRegimento: boolean): Achado[] {
   return res.sort((x, y) => y.pontos - x.pontos);
 }
 
-const indice = (grupo: string, trechos: Trecho[]) => {
-  const c = caches.get(grupo);
-  return c && c.docs.length === trechos.length ? c : montarIndice(trechos, grupo);
-};
+function indices(trechos: Trecho[]) {
+  let c = caches.get(trechos);
+  if (!c) {
+    c = { manuais: montarIndice(trechos.filter((t) => t.base !== "redmine")), redmine: montarIndice(trechos.filter((t) => t.base === "redmine")) };
+    caches.set(trechos, c);
+  }
+  return c;
+}
 
 /** Até 2 Redmines resolvidos parecidos vão junto, além dos k trechos dos manuais. */
 const MAX_REDMINES = 2;
@@ -203,10 +206,9 @@ export function buscarManuais(pergunta: string, trechos: Trecho[], k = 6): Achad
   const q = [...new Set(termos(pergunta, true))];
   // Pergunta que cita o regimento ("pelo regimento…", "o que diz o RI") quer a norma, não o manual (12/2026).
   const querRegimento = /\bregiment|\bri ?tjce\b/.test(normalizar(pergunta));
-  const manuais = trechos.filter((t) => t.base !== "redmine");
-  const redmines = trechos.filter((t) => t.base === "redmine");
-  const res = manuais.length ? pontuar(indice("manuais", manuais), q, querRegimento) : [];
-  const casos = redmines.length ? pontuar(indice("redmine", redmines), q, false).slice(0, MAX_REDMINES) : [];
+  const idx = indices(trechos);
+  const res = pontuar(idx.manuais, q, querRegimento);
+  const casos = pontuar(idx.redmine, q, false).slice(0, MAX_REDMINES);
   const top = res.slice(0, k);
   // Divergência do manual sobre uma página que veio na busca vai junto, senão a IA afirma as duas versões como certas (13/11).
   const mesmaPagina = (t: Trecho) => top.some((a) => a.trecho.arquivo === t.arquivo && a.trecho.paginas.some((p) => t.paginas.includes(p)));

@@ -365,6 +365,23 @@ test("manual: Redmines resolvidos vão à parte (até 2) e não tiram trecho do 
   assert.match(contextoParaIA(r), /Redmine resolvido pela equipe do PJe/);
 });
 
+test("manual: Redmine passa de novo na máscara ao sair do banco (CPF, telefone, e-mail, processo)", async () => {
+  const { limparRedmine } = await import("../src/lib/manuais-plantao");
+  const t = { id: "RM#1", nota: "n", manual: "m", arquivo: "", tipo: "caso", paginas: [], base: "redmine",
+    titulo: "[PJE1G] Erro no processo 3030572-37.2023.8.06.0001",
+    texto: "CPF 123.456.789-09, fone (85) 99999-1234, x@tjce.jus.br, processo nº30305723720238060001 parado" } as never;
+  const r = limparRedmine(t) as { titulo: string; texto: string };
+  assert.doesNotMatch(r.titulo + r.texto, /3030572|123\.456|99999|@tjce/);
+  assert.match(r.titulo, /\[processo\]/);
+});
+
+test("manual: base recarregada com o mesmo número de trechos usa o texto novo", async () => {
+  const { buscarManuais } = await import("../src/lib/busca-manuais");
+  const t = (texto: string) => [{ id: "a", nota: "n", manual: "m", arquivo: "a.pdf", tipo: "pagina", paginas: [1], titulo: "x", texto, base: "plantao" }] as never;
+  assert.equal(buscarManuais("abacaxi", t("abacaxi")).length, 1);
+  assert.equal(buscarManuais("abacaxi", t("tangerina")).length, 0);
+});
+
 test("manual: trecho do Regimento Interno é citado pelo artigo e página do PDF", async () => {
   const { contextoParaIA } = await import("../src/lib/busca-manuais");
   const t = { id: "r", nota: "RITJCE-2026", manual: "Regimento Interno do TJCE", arquivo: "r.pdf", tipo: "regimento", paginas: [12, 13], titulo: "Art. 4º — LIVRO I", texto: "Art. 4º. Compõem o Tribunal", base: "regimento" } as never;
