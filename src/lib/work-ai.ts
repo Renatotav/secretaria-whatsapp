@@ -374,9 +374,26 @@ export const systemOf = (t: string) => SYSTEMS.find((x) => x.re.test(t))?.tag ??
  * 15 mil, sem dado pessoal). Servem para título, testes e correção; o estilo continua o dos modelos dele.
  * SAJMP, MNI e Defensoria não entram: a base é só da Sustentação PJe (12/2026).
  */
+/** Grau e plantão pelo título ([PJE1G], {PJE 1G}, "2º grau", [PLANTÃO]…). */
+export function grauEPlantao(t: string): { grau: "1G" | "2G" | ""; plantao: boolean } {
+  const u = t.toUpperCase();
+  const grau = /PJE\s*1\s*G|1[º°]\s*GRAU|PRIMEIRO GRAU/.test(u) ? "1G" : /PJE\s*2\s*G|2[º°]\s*GRAU|SEGUNDO GRAU/.test(u) ? "2G" : "";
+  return { grau, plantao: /PLANT[AÃ]O/.test(u) };
+}
+
+/** Mantém a ordem de parecença, mas põe na frente o mesmo grau do chamado e, se o chamado é de plantão, os de plantão. */
+export function filtrarRedmines<T extends { trecho: { titulo: string } }>(input: string, achados: T[]): T[] {
+  const alvo = grauEPlantao(input);
+  const nota = (a: T) => {
+    const r = grauEPlantao(a.trecho.titulo);
+    return (alvo.plantao ? (r.plantao ? 2 : 0) : r.plantao ? -0.5 : 0) + (alvo.grau && r.grau === alvo.grau ? 1 : 0);
+  };
+  return achados.map((a, i) => ({ a, i, n: nota(a) })).sort((x, y) => y.n - x.n || x.i - y.i).map((x) => x.a);
+}
+
 async function redminesResolvidos(input: string): Promise<string> {
   if (systemOf(input) !== "PJe") return "";
-  const achados = buscarRedmines(maskPersonalData(input), await trechosDoBanco().catch(() => []), 3);
+  const achados = filtrarRedmines(input, buscarRedmines(maskPersonalData(input), await trechosDoBanco().catch(() => []), 40)).slice(0, 3);
   if (!achados.length) return "";
   return (
     "\n\n### Redmines do PJe já resolvidos com problema parecido (referência de conteúdo)\n" +

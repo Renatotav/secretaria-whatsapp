@@ -355,6 +355,15 @@ test("manual: material do PJeBot pesa menos que o manual revisado e é citado se
   assert.match(contextoParaIA([r[1]]), /material do PJeBot/);
 });
 
+test("redmine: resolvidos do mesmo grau e do plantão vêm primeiro (pelo título)", async () => {
+  const { filtrarRedmines } = await import("../src/lib/work-ai");
+  const a = (titulo: string) => ({ trecho: { titulo } });
+  const lista = [a("[PJE2G] erro x"), a("[PJE1G] erro x"), a("[PLANTÃO] [PJE1G] erro x")];
+  assert.deepEqual(filtrarRedmines("PJe 1º grau: erro x", lista).map((x) => x.trecho.titulo), ["[PJE1G] erro x", "[PLANTÃO] [PJE1G] erro x", "[PJE2G] erro x"]);
+  assert.equal(filtrarRedmines("erro x no plantão do 1º grau", lista)[0].trecho.titulo, "[PLANTÃO] [PJE1G] erro x");
+  assert.equal(filtrarRedmines("erro x no 2º grau", lista)[0].trecho.titulo, "[PJE2G] erro x");
+});
+
 test("redmine: Redmines resolvidos parecidos vêm só da base redmine", async () => {
   const { buscarRedmines } = await import("../src/lib/busca-manuais");
   const t = (id: string, base: string, titulo: string) => ({ id, nota: id, manual: "m", arquivo: "", tipo: base === "redmine" ? "caso" : "pagina", paginas: [], titulo, texto: titulo, base }) as never;
