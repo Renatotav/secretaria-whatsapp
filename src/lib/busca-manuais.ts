@@ -9,7 +9,7 @@ export interface Trecho {
   nota: string;
   manual: string;
   arquivo: string;
-  tipo: "visao" | "pagina" | "procedimento" | "regra" | "pergunta" | "incerto" | "tarefa";
+  tipo: "visao" | "pagina" | "procedimento" | "regra" | "pergunta" | "incerto" | "tarefa" | "caso" | "boletim" | "treinamento";
   paginas: number[];
   titulo: string;
   texto: string;
@@ -84,7 +84,11 @@ const SINONIMOS: [RegExp, string][] = [
   // O manual escreve "MP"; o usuário, "ministério público" ou "promotor" (13/11).
   [/\bministerio publico\b|\bpromotor/, " mp "],
   // "a vara não consegue movimentar" = processo esperando o plantão devolver (13/11).
-  [/\bnao (consigo|consegue|conseguem|da para|deixa) (movimentar|mexer|tramitar|andar)\b/, " preso aguardar retorno plantao movimentar "],
+  [/\bnao (consigo|consegue|conseguem|conseguimos|da para|deixa|(estou|estamos|esta|estao) conseguindo) (movimentar|mexer|tramitar|andar)\b/, " preso aguardar retorno plantao movimentar "],
+  // O usuário fala "vara de origem"; o manual, "órgão de origem" (17/11, conversas reais).
+  [/\b(vara|unidade|juizo|gabinete) de origem\b/, " orgao de origem "],
+  [/\bceman\b|\bcentral de mandados\b/, " expedir mandado selecionar central ceman plantao "],
+  [/\bnao (forem|for|sao|seja|sejam|e) (materia )?de plantao\b|\bmaterias? que nao\b/, " materias atendidas plantao exclusivamente urgente classes "],
   // "mandar para o plantão do 2º grau" = remessa por declínio de competência (13/11).
   // Só quando é MANDAR para o plantão do 2º grau: "remeti por engano no plantão do 2º grau" não é declínio (13/11).
   [/\b(mandar|manda|remeter|remeto|enviar|envio|encaminhar|subir)\b[^.?!]{0,40}\bplantao do (2|segundo)\s*(o\s*)?grau\b|\bdeclin/, " remeter plantao 2 grau declinio competencia "],
@@ -114,6 +118,9 @@ export function termos(s: string, expandir = false): string[] {
 
 const PESO_TIPO: Record<Trecho["tipo"], number> = {
   tarefa: 1.25,
+  caso: 1.0,
+  boletim: 1.15,
+  treinamento: 1.15,
   pergunta: 1.25,
   procedimento: 1.15,
   pagina: 1.0,
@@ -188,7 +195,13 @@ export function contextoParaIA(achados: Achado[]): string {
       const pags =
         t.tipo === "tarefa"
           ? "resumo sem página própria (cite os manuais e páginas do 'Onde ver')"
-          : t.paginas.length ? `pág. ${t.paginas.map(pag).join(", ")}` : "sem página";
+          : t.tipo === "caso"
+            ? "caso real do suporte, não é manual (as páginas citadas no texto são dos manuais indicados)"
+            : t.tipo === "treinamento"
+              ? "treinamento oficial (sem página)"
+              : t.tipo === "boletim"
+              ? `boletim oficial posterior aos manuais, pág. ${t.paginas.join(", ") || 1}`
+              : t.paginas.length ? `pág. ${t.paginas.map(pag).join(", ")}` : "sem página";
       return `[${i + 1}] ${t.manual} — arquivo ${t.arquivo} — ${pags} — ${t.tipo}: ${t.titulo}\n${t.texto}`;
     })
     .join("\n\n---\n\n");

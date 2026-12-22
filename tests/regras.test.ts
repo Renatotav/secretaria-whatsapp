@@ -1180,3 +1180,33 @@ test("Pagamento dividido na legenda: 'vr 45,43 e 73,27 credito' (22/12)", async 
   assert.equal(parseSplit("mercado", 50), null);
   assert.equal(parseSplit("almoço 25 no pix", 25), null); // uma parte só não é divisão
 });
+
+test("manual: casos do suporte e boletim entram na busca e no contexto com o rótulo certo (17/11)", async () => {
+  const { buscarManuais, contextoParaIA, termos, montarIndice } = await import("../src/lib/busca-manuais");
+  const base = (tipo: string, titulo: string, texto: string, paginas: number[] = []) =>
+    ({ id: titulo, nota: tipo, manual: tipo === "caso" ? "Casos do suporte do plantão" : tipo === "boletim" ? "Boletim de Atualizações do PJe 02/2026" : "Manual de Plantão 1º Grau – Fluxo Cível – Usuários Internos", arquivo: "", tipo, paginas, titulo, texto }) as never;
+  const trechos = [
+    base("caso", "Perfil do plantão não aparece", "magistrada sem acesso ao perfil do plantão; novo login"),
+    base("boletim", "Expediente em aberto impede remeter", "remessa cancelada expedientes com prazo em aberto", [1]),
+    base("pagina", "Página 22", "aba PROCESSO assunto gravar remeter", [22]),
+  ];
+  montarIndice(trechos); // a busca guarda o índice pelo tamanho da lista: refaz para não pegar o de outro teste
+  const r = buscarManuais("magistrada sem acesso ao perfil do plantão", trechos, 3);
+  assert.equal(r[0].trecho.tipo, "caso");
+  const ctx = contextoParaIA(r);
+  assert.match(ctx, /caso real do suporte, não é manual/);
+  assert.match(contextoParaIA(buscarManuais("remessa cancelada expediente em aberto", trechos, 3)), /boletim oficial posterior aos manuais, pág\. 1/);
+  // Jeito do usuário falar (conversas reais).
+  assert.ok(termos("devolver para a vara de origem", true).some((w) => w.startsWith("orgao")));
+  assert.ok(termos("não estamos conseguindo movimentar", true).some((w) => w.startsWith("aguar")));
+  assert.ok(termos("mandado de MPU vai para a Ceman?", true).some((w) => w.startsWith("exped")));
+});
+
+test("prompt do manual: caso do suporte não é manual; TI em primeira pessoa; CATI só fora do PJe (17/11)", async () => {
+  const { SYSTEM_MANUAL } = await import("../src/lib/manuais-plantao");
+  assert.match(SYSTEM_MANUAL, /Não está no manual: caso já atendido pelo suporte do plantão/);
+  assert.match(SYSTEM_MANUAL, /vou encaminhar para a equipe técnica/);
+  assert.match(SYSTEM_MANUAL, /A CATI só aparece quando um caso do suporte disser que o assunto é fora do PJe/);
+  assert.doesNotMatch(SYSTEM_MANUAL, /a CATI\/Catinet ou abrir chamado/);
+});
+
