@@ -10,7 +10,7 @@ import { maskPersonalData } from "./work-privacy";
 let cache: { trechos: Trecho[]; at: number } | null = null;
 const TTL_MS = 10 * 60_000; // base nova carregada vale em até 10 min, sem reiniciar
 
-async function trechosDoBanco(): Promise<Trecho[]> {
+export async function trechosDoBanco(): Promise<Trecho[]> {
   if (cache && Date.now() - cache.at < TTL_MS) return cache.trechos;
   const rows = await prisma.manualTrecho.findMany({ where: { base: { in: ["plantao", "geral", "pjebot", "regimento", "redmine"] } }, orderBy: { id: "asc" } });
   const trechos = rows.map((r) => (r.base === "redmine" ? limparRedmine({ ...r, tipo: r.tipo as Trecho["tipo"] }) : { ...r, tipo: r.tipo as Trecho["tipo"] }));

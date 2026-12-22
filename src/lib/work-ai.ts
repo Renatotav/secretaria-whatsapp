@@ -1,7 +1,8 @@
 import OpenAI from "openai";
 import { prisma } from "./prisma";
 import { promptAtivo } from "./prompts";
-import { limparRespostaManual, prepararPerguntaManual } from "./manuais-plantao";
+import { limparRespostaManual, prepararPerguntaManual, trechosDoBanco } from "./manuais-plantao";
+import { buscarRedmines } from "./busca-manuais";
 import { readImageText, resumoPrintPJe } from "./work-ocr";
 import { normalizeTicketId } from "./work-privacy";
 import { conferirInicial, conferirFinal } from "./cnj-check";
@@ -240,7 +241,7 @@ export async function runWorkSkill(
 
   // Redmine: junta 2–3 aberturas reais dele (coluna "ABERTURA DO REDMINE" da
   // planilha) do mesmo sistema, como modelo de estilo — SAJMP/MP, MNI, PJe…
-  if (key === "redmine") context += await redmineModels(input);
+  if (key === "redmine") context += (await redmineModels(input)) + (await redminesResolvidos(input));
   // Planilha: 3 resoluções recentes dele como modelo de estilo (já mascaradas na Central).
   if (key === "planilha") {
     const ex = await prisma.workTicket.findMany({
@@ -367,6 +368,24 @@ const SYSTEMS: { tag: string; re: RegExp }[] = [
   { tag: "Defensoria", re: /\b(defensoria|defensor)\b/i },
 ];
 export const systemOf = (t: string) => SYSTEMS.find((x) => x.re.test(t))?.tag ?? "PJe";
+
+/**
+ * Chamado do PJe: até 3 Redmines já resolvidos pela sustentação com o mesmo problema (base "redmine",
+ * 15 mil, sem dado pessoal). Servem para título, testes e correção; o estilo continua o dos modelos dele.
+ * SAJMP, MNI e Defensoria não entram: a base é só da Sustentação PJe (12/2026).
+ */
+async function redminesResolvidos(input: string): Promise<string> {
+  if (systemOf(input) !== "PJe") return "";
+  const achados = buscarRedmines(maskPersonalData(input), await trechosDoBanco().catch(() => []), 3);
+  if (!achados.length) return "";
+  return (
+    "\n\n### Redmines do PJe já resolvidos com problema parecido (referência de conteúdo)\n" +
+    "Use para escolher um título no mesmo padrão ([PJE1G]/[PJE2G] – …), lembrar testes que fazem sentido e pedir a correção que resolveu. " +
+    "Só se for o MESMO problema do chamado recebido; se não for, ignore. NÃO copie [nome], [cpf], [processo], datas ou números deles. " +
+    "Estrutura e tom continuam os dos modelos do Renato acima.\n\n" +
+    achados.map((a, i) => `--- Resolvido ${i + 1}: ${a.trecho.titulo}\n${a.trecho.texto.slice(0, 1500)}`).join("\n\n")
+  );
+}
 
 async function redmineModels(input: string): Promise<string> {
   const rows = await prisma.workTicket.findMany({

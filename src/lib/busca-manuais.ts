@@ -216,6 +216,11 @@ export function buscarManuais(pergunta: string, trechos: Trecho[], k = 6): Achad
   return [...top, ...incertos, ...casos];
 }
 
+/** Só os Redmines resolvidos mais parecidos com o texto (modelo para abrir Redmine novo). */
+export function buscarRedmines(texto: string, trechos: Trecho[], k = 3): Achado[] {
+  return pontuar(indices(trechos).redmine, [...new Set(termos(texto, true))], false).slice(0, k);
+}
+
 /** Monta o bloco de contexto para a IA: cada trecho com manual, arquivo e páginas. */
 export function contextoParaIA(achados: Achado[]): string {
   return achados

@@ -355,6 +355,13 @@ test("manual: material do PJeBot pesa menos que o manual revisado e é citado se
   assert.match(contextoParaIA([r[1]]), /material do PJeBot/);
 });
 
+test("redmine: Redmines resolvidos parecidos vêm só da base redmine", async () => {
+  const { buscarRedmines } = await import("../src/lib/busca-manuais");
+  const t = (id: string, base: string, titulo: string) => ({ id, nota: id, manual: "m", arquivo: "", tipo: base === "redmine" ? "caso" : "pagina", paginas: [], titulo, texto: titulo, base }) as never;
+  const base = [t("m1", "plantao", "processo preso aguardar leitura expiracao"), t("r1", "redmine", "[PJE1G] processo preso aguardar leitura expiracao"), t("r2", "redmine", "erro ao cadastrar advogado")];
+  assert.deepEqual(buscarRedmines("processo preso na tarefa aguardar leitura ou expiração", base).map((a) => a.trecho.id), ["r1"]);
+});
+
 test("manual: Redmines resolvidos vão à parte (até 2) e não tiram trecho do manual", async () => {
   const { buscarManuais, contextoParaIA } = await import("../src/lib/busca-manuais");
   const t = (id: string, base: string, titulo: string) => ({ id, nota: id, manual: "m", arquivo: "a.pdf", tipo: base === "redmine" ? "caso" : "pagina", paginas: base === "redmine" ? [] : [1], titulo, texto: titulo, base }) as never;
