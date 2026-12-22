@@ -85,6 +85,8 @@ const SINONIMOS: [RegExp, string][] = [
   [/\boficial de justica\b/, " mandado ceman central mandados "],
   // "antes do oficial devolver" / "aguardar devolução do mandado" (12/2026: perdia para as páginas de remessa).
   [/\bdevolu\w* (do )?mandado\b|\boficial devolv|\bdevolv\w* (o )?mandado\b/, " aguardar devolucao mandado finalizar movimentar antes "],
+  // "quantos desembargadores tem o tribunal" (12/2026: vinha o Art. 4º; a resposta é o Art. 3º, "composto de 55 desembargadores").
+  [/\bquant\w* desembargador|\bnumero de desembargador/, " composto desembargadores escolhidos sede jurisdicao "],
   // O manual escreve "MP"; o usuário, "ministério público" ou "promotor" (13/11).
   [/\bministerio publico\b|\bpromotor/, " mp "],
   // "a vara não consegue movimentar" = processo esperando o plantão devolver (13/11).
