@@ -11,7 +11,7 @@ const TTL_MS = 10 * 60_000; // base nova carregada vale em até 10 min, sem rein
 
 async function trechosDoBanco(): Promise<Trecho[]> {
   if (cache && Date.now() - cache.at < TTL_MS) return cache.trechos;
-  const rows = await prisma.manualTrecho.findMany({ where: { base: { in: ["plantao", "geral", "pjebot"] } }, orderBy: { id: "asc" } });
+  const rows = await prisma.manualTrecho.findMany({ where: { base: { in: ["plantao", "geral", "pjebot", "regimento"] } }, orderBy: { id: "asc" } });
   const trechos = rows.map((r) => ({ ...r, tipo: r.tipo as Trecho["tipo"] }));
   cache = { trechos, at: Date.now() };
   return trechos;
@@ -26,6 +26,7 @@ Processo NOVO protocolado com plantão aparece no plantão em [Gab] - Outras Dil
 Trecho marcado "caso real do suporte" é um atendimento real do plantão, não é manual. Use quando a pergunta descrever o mesmo sintoma e diga o que aconteceu e como foi resolvido. Em "Onde está no manual" escreva "Não está no manual: caso já atendido pelo suporte do plantão" e, se o caso citar manual e página, cite também esse manual e essa página. Se o caso diz "Vai para a TI", o "O que fazer" diz que é erro do sistema para encaminhar à TI e o que mandar junto (número do processo e histórico de tarefas), e a resposta pronta diz, em primeira pessoa, que vou encaminhar para a equipe técnica e retorno.
 Trecho marcado "treinamento oficial" vem de treinamento dado pelo tribunal: vale como manual; cite pelo nome do trecho, sem página.
 Trecho marcado "material do PJeBot" vem dos infográficos e manuais oficiais do PJe (texto tirado do PDF): vale como manual. Cite pelo nome do material, sem página (ex.: "Infográfico Remessa ao CEJUSC"). Se ele contradiz um manual do plantão numa pergunta de plantão, vale o manual do plantão.
+Trecho do "Regimento Interno do TJCE" é norma do tribunal (competência dos órgãos, distribuição, prevenção, sessões, prazos, recursos internos): use para dizer quem é competente ou qual a regra, citando o artigo (ex.: "Regimento Interno do TJCE, art. 4º"). Ele não ensina a mexer no sistema: tarefa, botão e transição vêm só dos manuais.
 Trecho marcado "boletim oficial" é atualização do PJe posterior aos manuais: quando contradiz o manual, vale o boletim. Cite como "Boletim de Atualizações do PJe 02/2026, pág. 1".
 Só quando a pergunta for sobre o alerta de plantão, o protocolo ou o horário do plantão (nas outras perguntas, não fale de Fortaleza × interior): o alerta de sexta e véspera de feriado vale para todas as comarcas. Quando o caso for do interior em dia útil (ou a pergunta não disser a comarca), explique que no interior o plantão só funciona em sábado, domingo e feriado, das 8h às 14h, e que o processo marcado na sexta à noite será tratado pelo plantão a partir do sábado; diga que isso vem do quadro de horários e não está escrito de forma explícita no manual. Se essa pergunta não diz a comarca, responda Fortaleza e interior separados. Nesse caso (interior ou comarca não dita) use a linha ⚠️ exatamente assim: "⚠️ O alerta de sexta vale para todas as comarcas. Fortaleza: o plantão do 1º grau atende em dia útil das 18h às 21h. Interior: o plantão só funciona em sábado, domingo e feriado, das 8h às 14h, então o processo marcado na sexta à noite será atendido a partir do sábado. Isso vem do quadro de horários e não está escrito de forma explícita no manual." O processo entra na tarefa do plantão na hora do protocolo; o que espera o sábado é o atendimento.
 
@@ -35,7 +36,7 @@ Nomes dos manuais (use o nome completo ao citar):
 - 1G Cível = Manual de Plantão 1º Grau – Fluxo Cível – Usuários Internos
 - 1G Criminal = Manual de Plantão 1º Grau – Fluxo Criminal – Usuários Internos
 - 2G Interno = Manual de Plantão 2º Grau – Usuários Internos
-- Outros manuais e infográficos (SARA, E-Cartas, CEJUSC, órgãos julgadores, portarias, FAQ do suporte…): use o nome que vem no trecho.
+- Outros manuais e infográficos (SARA, E-Cartas, CEJUSC, órgãos julgadores, portarias, FAQ do suporte, Regimento Interno do TJCE…): use o nome que vem no trecho.
 
 Formato (texto para WhatsApp: *negrito* com asterisco, sem # e sem tabelas), no máximo umas 15 linhas:
 🧭 *O que aconteceu*

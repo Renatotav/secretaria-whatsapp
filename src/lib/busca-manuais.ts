@@ -9,7 +9,7 @@ export interface Trecho {
   nota: string;
   manual: string;
   arquivo: string;
-  tipo: "visao" | "pagina" | "procedimento" | "regra" | "pergunta" | "incerto" | "tarefa" | "caso" | "boletim" | "treinamento";
+  tipo: "visao" | "pagina" | "procedimento" | "regra" | "pergunta" | "incerto" | "tarefa" | "caso" | "boletim" | "treinamento" | "regimento";
   paginas: number[];
   titulo: string;
   texto: string;
@@ -125,6 +125,7 @@ const PESO_TIPO: Record<Trecho["tipo"], number> = {
   caso: 1.0,
   boletim: 1.15,
   treinamento: 1.15,
+  regimento: 1.0,
   pergunta: 1.25,
   procedimento: 1.15,
   pagina: 1.0,
@@ -135,7 +136,8 @@ const PESO_TIPO: Record<Trecho["tipo"], number> = {
 
 // Material do PJeBot (texto que o Copilot tirou dos PDFs, 12/2026) pesa um pouco menos que os manuais revisados,
 // senão um infográfico parecido tira do top 6 a página certa do manual do plantão.
-const PESO_BASE: Record<string, number> = { pjebot: 0.8 };
+// O Regimento Interno (12/2026) é norma, não passo a passo do sistema: mesmo peso menor, para não passar na frente dos manuais.
+const PESO_BASE: Record<string, number> = { pjebot: 0.8, regimento: 1 };
 
 interface Indice {
   docs: { trecho: Trecho; tf: Map<string, number>; len: number }[];
@@ -171,6 +173,8 @@ export function buscarManuais(pergunta: string, trechos: Trecho[], k = 6): Achad
   const N = idx.docs.length;
   const k1 = 1.2;
   const b = 0.6;
+  // Pergunta que cita o regimento ("pelo regimento…", "o que diz o RI") quer a norma, não o manual (12/2026).
+  const querRegimento = /\bregiment|\bri ?tjce\b/.test(normalizar(pergunta));
   const res: Achado[] = [];
   for (const d of idx.docs) {
     let s = 0;
@@ -181,7 +185,7 @@ export function buscarManuais(pergunta: string, trechos: Trecho[], k = 6): Achad
       const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
       s += (idf * f * (k1 + 1)) / (f + k1 * (1 - b + (b * d.len) / idx.media));
     }
-    if (s > 0) res.push({ trecho: d.trecho, pontos: s * PESO_TIPO[d.trecho.tipo] * (PESO_BASE[d.trecho.base ?? ""] ?? 1) });
+    if (s > 0) res.push({ trecho: d.trecho, pontos: s * PESO_TIPO[d.trecho.tipo] * (PESO_BASE[d.trecho.base ?? ""] ?? 1) * (querRegimento && d.trecho.base === "regimento" ? 2 : 1) });
   }
   res.sort((x, y) => y.pontos - x.pontos);
   const top = res.slice(0, k);
@@ -207,6 +211,8 @@ export function contextoParaIA(achados: Achado[]): string {
             ? "caso real do suporte, não é manual (as páginas citadas no texto são dos manuais indicados)"
             : t.tipo === "treinamento"
               ? "treinamento oficial (sem página)"
+              : t.tipo === "regimento"
+              ? `norma do tribunal: cite o artigo (${t.titulo.split(" —")[0]}) e a pág. ${t.paginas.join(", ")} do PDF`
               : t.base === "pjebot" && !t.paginas.length
               ? "material do PJeBot (infográfico ou manual oficial, sem página)"
               : t.tipo === "boletim"

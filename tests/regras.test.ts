@@ -355,6 +355,12 @@ test("manual: material do PJeBot pesa menos que o manual revisado e é citado se
   assert.match(contextoParaIA([r[1]]), /material do PJeBot/);
 });
 
+test("manual: trecho do Regimento Interno é citado pelo artigo e página do PDF", async () => {
+  const { contextoParaIA } = await import("../src/lib/busca-manuais");
+  const t = { id: "r", nota: "RITJCE-2026", manual: "Regimento Interno do TJCE", arquivo: "r.pdf", tipo: "regimento", paginas: [12, 13], titulo: "Art. 4º — LIVRO I", texto: "Art. 4º. Compõem o Tribunal", base: "regimento" } as never;
+  assert.match(contextoParaIA([{ trecho: t, pontos: 1 }]), /cite o artigo \(Art\. 4º\) e a pág\. 12, 13 do PDF/);
+});
+
 test("manual: págs. 21 a 23 do manual externo 1G avisam que o rodapé impresso diz 20", async () => {
   const { contextoParaIA } = await import("../src/lib/busca-manuais");
   const t = (nota: string, paginas: number[]) => ({ trecho: { id: "x", nota, manual: "M", arquivo: "a.pdf", tipo: "pagina", paginas, titulo: "T", texto: "..." }, pontos: 1 }) as never;
