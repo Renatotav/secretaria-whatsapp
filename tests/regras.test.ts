@@ -1379,3 +1379,9 @@ test("Manuais: **negrito** vira *negrito* do WhatsApp", async () => {
   const { limparRespostaManual } = await import("../src/lib/manuais-plantao");
   assert.match(limparRespostaManual("✅ *O que fazer*\n1. Clique em **GRAVAR** e **REMETER**."), /em \*GRAVAR\* e \*REMETER\*\./);
 });
+
+test("Manuais: o que é pergunta de plantão (material do plantão vai primeiro só nelas)", async () => {
+  const { PERGUNTA_DE_PLANTAO } = await import("../src/lib/manuais-plantao");
+  for (const q of ["Como remeto o processo para o plantão do 2º grau?", "Advogado protocolou na sexta às 19h e não apareceu o alerta", "no sábado quem atende?"]) assert.match(q, PERGUNTA_DE_PLANTAO);
+  for (const q of ["O processo foi distribuído errado no 1º grau. Como remeto por declínio de competência?", "Onde agendo a perícia no PJe?", "Como alterar a competência no 1º grau?"]) assert.doesNotMatch(q, PERGUNTA_DE_PLANTAO);
+});

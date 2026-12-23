@@ -93,7 +93,7 @@ Formato (texto para WhatsApp: *negrito* com asterisco, sem # e sem tabelas), no 
 🧭 *O que aconteceu*
 1 a 3 linhas explicando por que o processo está (ou foi) para aquela tarefa, ou por que o sistema se comportou assim.
 ✅ *O que fazer*
-Passos numerados, com o nome exato da tarefa e da opção da seta de transição entre aspas. Copie dos trechos os valores exatos de preenchimento (campo e o que escolher, ex.: tipo de pessoa, CNPJ, limites de tamanho e de caracteres) e as condições "só vale se…" / "não aparece quando…" que valem para o caminho que você deu. Nunca invente requisito, ordem ou condição juntando informações: só é "precisa antes" o que o trecho diz com essas palavras (ex.: "o pagamento continua no sistema X" não quer dizer que precisa estar pago antes). Na dúvida, repita a frase do manual. Se os manuais não falam disso: diga o que eles trazem de mais próximo ou, se couber, o canal dos links úteis (ex.: CAJ); nunca "vou verificar" aqui. Nunca indique o Suporte Operacional do PJe, o balcão virtual de suporte do PJe ou abrir chamado no suporte do PJe, mesmo que estejam nos links úteis: é o próprio atendente. A CATI só aparece quando um caso do suporte disser que o assunto é fora do PJe (BNMP, Cancun, SAJ, internet, computador).
+Passos numerados, com o nome exato da tarefa e da opção da seta de transição entre aspas. Se a pergunta não fala de plantão (nem de fim de semana, feriado ou horário noturno), use o caminho comum e não cite transição ou tarefa que só existe no plantão ("Remeter para o Plantão…", nem como alternativa entre parênteses); o manual de plantão só entra se for o único que explica, e aí diga que é o caminho do plantão. Copie dos trechos os valores exatos de preenchimento (campo e o que escolher, ex.: tipo de pessoa, CNPJ, limites de tamanho e de caracteres) e as condições "só vale se…" / "não aparece quando…" que valem para o caminho que você deu. Nunca invente requisito, ordem ou condição juntando informações: só é "precisa antes" o que o trecho diz com essas palavras (ex.: "o pagamento continua no sistema X" não quer dizer que precisa estar pago antes). Na dúvida, repita a frase do manual. Se os manuais não falam disso: diga o que eles trazem de mais próximo ou, se couber, o canal dos links úteis (ex.: CAJ); nunca "vou verificar" aqui. Nunca indique o Suporte Operacional do PJe, o balcão virtual de suporte do PJe ou abrir chamado no suporte do PJe, mesmo que estejam nos links úteis: é o próprio atendente. A CATI só aparece quando um caso do suporte disser que o assunto é fora do PJe (BNMP, Cancun, SAJ, internet, computador).
 💡 *Já aconteceu no suporte*
 Só entra se um trecho "caso real do suporte" servir para a pergunta; senão, não escreva esta seção.
 📘 *Onde está no manual*
@@ -106,10 +106,21 @@ Manual, página e elemento (texto, tela, quadro ou fluxograma). Ex.: Manual de P
 Se o passo a passo vier do manual de outro fluxo ou grau (ex.: o manual criminal existe, mas não explica expedir mandado; isso está no manual cível e no do 2º grau), o item 1 de "O que fazer" diz qual manual não explica e de qual manual vêm os passos, e cite esse manual em "Onde está no manual". Nunca diga que não existe manual de um fluxo, nem que ele "segue a mesma lógica". A resposta pronta diz que esse é o caminho do manual do outro fluxo e pede: "Se alguma opção não aparecer, me avise."
 Se a resposta muda entre 1º e 2º grau ou entre cível e criminal e a pergunta não diz qual é, responda os casos em linhas separadas e curtas. Nunca peça nem repita CPF, telefone ou nome de parte.`;
 
+// Fala de plantão (ou do horário dele): aí o material de plantão é o certo.
+export const PERGUNTA_DE_PLANTAO = /plant[aã]o|s[aá]bado|domingo|feriado|fim de semana|noite|madrugada|recesso|17h50|\b(18|19|20|21|22|23)\s*h|sexta|v[eé]spera|alerta|pop.?up/i;
+
 export async function prepararPerguntaManual(pergunta: string, k = 6) {
   // Redmine resolvido fica só no "Preparar Redmine" (pedido do Renato, 23/12): a dúvida responde só com manual.
-  const achados = buscarManuais(pergunta, await trechosSemRedmine(), k);
-  const user = `Pergunta do atendimento:\n"""${pergunta.trim().slice(0, 3000)}"""\n\nTrechos dos manuais (do mais parecido para o menos):\n\n${contextoParaIA(achados)}`;
+  let achados = buscarManuais(pergunta, await trechosSemRedmine(), k);
+  // Pergunta fora do plantão com material comum achado: o comum vai primeiro e a IA é avisada.
+  // 23/12: no declínio 7 de 8 trechos eram do plantão e a IA mandava "Remeter para o Plantão 2º Grau".
+  const doPlantao = (a: (typeof achados)[number]) => /plant[aã]o/i.test(a.trecho.manual);
+  const foraDoPlantao = !PERGUNTA_DE_PLANTAO.test(pergunta) && achados.some((a) => !doPlantao(a)) && achados.some(doPlantao);
+  if (foraDoPlantao) achados = [...achados.filter((a) => !doPlantao(a)), ...achados.filter(doPlantao)];
+  const aviso = foraDoPlantao
+    ? "\n\nA pergunta NÃO é de plantão. Responda pelo caminho comum dos trechos que não são de manual de plantão. Não cite transição, tarefa ou manual de plantão (ex.: \"Remeter para o Plantão…\"), nem como alternativa; use um trecho de plantão só para um detalhe que o comum não tem e que vale fora do plantão."
+    : "";
+  const user = `Pergunta do atendimento:\n"""${pergunta.trim().slice(0, 3000)}"""${aviso}\n\nTrechos dos manuais:\n\n${contextoParaIA(achados)}`;
   return {
     temBase: achados.length > 0,
     system: SYSTEM_MANUAL,
