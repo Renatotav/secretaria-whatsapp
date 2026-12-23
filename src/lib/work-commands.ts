@@ -5,6 +5,7 @@ import { normalizeTicketId } from "./work-privacy";
 import { alertsFor } from "./work-sla";
 import { findSituation, getSituations, setSituation } from "./work-situations";
 import { answerWorkQuestion } from "./work-ask";
+import { runWorkSkill } from "./work-ai";
 import { requestEscalaSync } from "./work-sync";
 import { buildWorkBriefing, missingFromSheet } from "./work";
 
@@ -64,8 +65,24 @@ async function describeTicket(rawId: string): Promise<string> {
 }
 
 /** Responde ao comando do trabalho, ou null se a mensagem não é um deles. */
+/** "manual: …", "manual …", "pje: …", "📘 …" → a pergunta; senão null. */
+export function perguntaManual(msg: string): string | null {
+  const m = msg.match(/^\s*(?:📘\s*|(?:manual|manuais|pje)\s*[:,\-–]\s*|(?:manual|manuais)\s+)([\s\S]{8,})$/i);
+  return m ? m[1].trim() : null;
+}
+
 export async function applyWorkCommand(text: string): Promise<string | null> {
   const msg = text.trim();
+  // "manual: como vincular o MP no plantão?" / "pje …": o 📘 Manuais do PJe direto no WhatsApp, sem a extensão (23/12).
+  const duvida = perguntaManual(msg);
+  if (duvida) {
+    try {
+      return (await runWorkSkill("manual", duvida)).text;
+    } catch (err) {
+      return `⚠️ Não consegui consultar os manuais agora: ${err instanceof Error ? err.message : "erro"}`;
+    }
+  }
+
   // "atualizar escala": pede a cópia agora (o vigia do servidor roda em até 1 min).
   if (/^\s*(?:atualiz(?:ar|a)\s+(?:o\s+)?escala|sincroniz(?:ar|a)\s+(?:o\s+)?escala)\s*\.?\s*$/i.test(msg)) {
     await requestEscalaSync();

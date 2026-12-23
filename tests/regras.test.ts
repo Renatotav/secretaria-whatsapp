@@ -1306,3 +1306,13 @@ test("Manuais: seção 💡 sem caso real some; com caso real fica", async () =>
   assert.doesNotMatch(limparRespostaManual(base("💡 *Já aconteceu no suporte*\nNão há caso real do suporte para esta pergunta.\n\n")), /💡|caso real/);
   assert.match(limparRespostaManual(base("💡 *Já aconteceu no suporte*\nO MP mandou a manifestação por e-mail.\n\n")), /💡[\s\S]*e-mail/);
 });
+
+test("WhatsApp: 'manual: …' / 'pje: …' / '📘 …' vira pergunta para os manuais", async () => {
+  const { perguntaManual } = await import("../src/lib/work-commands");
+  assert.equal(perguntaManual("manual: como vincular o MP no plantão?"), "como vincular o MP no plantão?");
+  assert.equal(perguntaManual("Manual como alterar a competência?"), "como alterar a competência?");
+  assert.equal(perguntaManual("pje: o que é aguardar decurso de prazo"), "o que é aguardar decurso de prazo");
+  assert.equal(perguntaManual("📘 tamanho máximo do PDF"), "tamanho máximo do PDF");
+  assert.equal(perguntaManual("pje caiu hoje de manhã"), null);
+  assert.equal(perguntaManual("gastei 20 no mercado"), null);
+});
