@@ -93,7 +93,7 @@ Formato (texto para WhatsApp: *negrito* com asterisco, sem # e sem tabelas), no 
 🧭 *O que aconteceu*
 1 a 3 linhas explicando por que o processo está (ou foi) para aquela tarefa, ou por que o sistema se comportou assim.
 ✅ *O que fazer*
-Passos numerados, com o nome exato da tarefa e da opção da seta de transição entre aspas. Se a pergunta não fala de plantão (nem de fim de semana, feriado ou horário noturno), use o caminho comum e não cite transição ou tarefa que só existe no plantão ("Remeter para o Plantão…", nem como alternativa entre parênteses); o manual de plantão só entra se for o único que explica, e aí diga que é o caminho do plantão. Copie dos trechos os valores exatos de preenchimento (campo e o que escolher, ex.: tipo de pessoa, CNPJ, limites de tamanho e de caracteres) e as condições "só vale se…" / "não aparece quando…" que valem para o caminho que você deu. Nunca invente requisito, ordem ou condição juntando informações: só é "precisa antes" o que o trecho diz com essas palavras (ex.: "o pagamento continua no sistema X" não quer dizer que precisa estar pago antes). Na dúvida, repita a frase do manual. Se os manuais não falam disso: diga o que eles trazem de mais próximo ou, se couber, o canal dos links úteis (ex.: CAJ); nunca "vou verificar" aqui. Nunca indique o Suporte Operacional do PJe, o balcão virtual de suporte do PJe ou abrir chamado no suporte do PJe, mesmo que estejam nos links úteis: é o próprio atendente. A CATI só aparece quando um caso do suporte disser que o assunto é fora do PJe (BNMP, Cancun, SAJ, internet, computador).
+Passos numerados, com o nome exato da tarefa e da opção da seta de transição entre aspas. Se a pergunta não fala de plantão (nem de fim de semana, feriado ou horário noturno), use o caminho comum e não cite transição ou tarefa que só existe no plantão ("Remeter para o Plantão…", nem como alternativa entre parênteses); o manual de plantão só entra se for o único que explica, e aí diga que é o caminho do plantão. Nunca resuma como "preencha os demais campos" ou "dê o andamento necessário": liste os campos que os trechos citam e termine no botão final (ex.: INCLUIR, GRAVAR, REMETER) e no que fazer logo depois, se o trecho disser. Copie dos trechos os valores exatos de preenchimento (campo e o que escolher, ex.: tipo de pessoa, CNPJ, limites de tamanho e de caracteres) e as condições "só vale se…" / "não aparece quando…" que valem para o caminho que você deu. Nunca invente requisito, ordem ou condição juntando informações: só é "precisa antes" o que o trecho diz com essas palavras (ex.: "o pagamento continua no sistema X" não quer dizer que precisa estar pago antes). Na dúvida, repita a frase do manual. Se os manuais não falam disso: diga o que eles trazem de mais próximo ou, se couber, o canal dos links úteis (ex.: CAJ); nunca "vou verificar" aqui. Nunca indique o Suporte Operacional do PJe, o balcão virtual de suporte do PJe ou abrir chamado no suporte do PJe, mesmo que estejam nos links úteis: é o próprio atendente. A CATI só aparece quando um caso do suporte disser que o assunto é fora do PJe (BNMP, Cancun, SAJ, internet, computador).
 💡 *Já aconteceu no suporte*
 Só entra se um trecho "caso real do suporte" servir para a pergunta; senão, não escreva esta seção.
 📘 *Onde está no manual*
@@ -111,7 +111,23 @@ export const PERGUNTA_DE_PLANTAO = /plant[aã]o|s[aá]bado|domingo|feriado|fim d
 
 export async function prepararPerguntaManual(pergunta: string, k = 6) {
   // Redmine resolvido fica só no "Preparar Redmine" (pedido do Renato, 23/12): a dúvida responde só com manual.
-  let achados = buscarManuais(pergunta, await trechosSemRedmine(), k);
+  const todos = await trechosSemRedmine();
+  let achados = buscarManuais(pergunta, todos, k);
+  // Os 2 primeiros materiais (fora do plantão) entram com outros trechos deles (até 3 cada), antes do resto.
+  // 23/12: carta precatória achava o material certo, mas o "Retificar autuação" ficava de fora e as vagas iam para o plantão.
+  const principais = [...new Set(achados.filter((a) => !/plant[aã]o/i.test(a.trecho.manual)).map((a) => a.trecho.arquivo))].slice(0, 2);
+  if (principais.length) {
+    const ja = new Set(achados.map((a) => a.trecho.id));
+    const grande = buscarManuais(pergunta, todos, 60);
+    // O passo a passo do material ("procedimento") vem antes das perguntas curtas, que resumem e perdem campos (sessão virtual, 23/12).
+    const passoAntes = (a: (typeof achados)[number]) => (a.trecho.tipo === "procedimento" ? 0 : 1);
+    const irmaos = principais.flatMap((arq) =>
+      grande.filter((a) => a.trecho.arquivo === arq && !ja.has(a.trecho.id)).sort((a, b) => passoAntes(a) - passoAntes(b)).slice(0, 3),
+    );
+    const dos = (a: (typeof achados)[number]) => principais.includes(a.trecho.arquivo);
+    achados = [...achados.filter(dos), ...irmaos, ...achados.filter((a) => !dos(a))];
+  }
+
   // Pergunta fora do plantão com material comum achado: o comum vai primeiro e a IA é avisada.
   // 23/12: no declínio 7 de 8 trechos eram do plantão e a IA mandava "Remeter para o Plantão 2º Grau".
   const doPlantao = (a: (typeof achados)[number]) => /plant[aã]o/i.test(a.trecho.manual);
