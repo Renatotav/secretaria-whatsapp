@@ -9,7 +9,7 @@ export interface Trecho {
   nota: string;
   manual: string;
   arquivo: string;
-  tipo: "visao" | "pagina" | "procedimento" | "regra" | "pergunta" | "incerto" | "tarefa" | "caso" | "boletim" | "treinamento" | "regimento";
+  tipo: "visao" | "pagina" | "procedimento" | "regra" | "pergunta" | "incerto" | "tarefa" | "caso" | "boletim" | "treinamento" | "regimento" | "imagem";
   paginas: number[];
   titulo: string;
   texto: string;
@@ -130,6 +130,7 @@ const PESO_TIPO: Record<Trecho["tipo"], number> = {
   regimento: 1.0,
   pergunta: 1.25,
   procedimento: 1.15,
+  imagem: 1.1, // descrição de print/fluxograma do material (PJeBot): diz a ordem dos passos e o que aparece na tela
   pagina: 1.0,
   regra: 1.0,
   incerto: 0.6,
