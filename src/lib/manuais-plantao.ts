@@ -18,6 +18,41 @@ export async function trechosDoBanco(): Promise<Trecho[]> {
   return trechos;
 }
 
+let links: { mapa: Map<string, string>; at: number } | null = null;
+/** arquivo do manual → link do PDF no Drive do Renato (linhas base "link"; ficam só no banco, nunca no repo). */
+export async function linksDosManuais(): Promise<Map<string, string>> {
+  if (links && Date.now() - links.at < TTL_MS) return links.mapa;
+  const rows = await prisma.manualTrecho.findMany({ where: { base: "link" }, select: { arquivo: true, texto: true } });
+  links = { mapa: new Map(rows.map((r) => [r.arquivo, r.texto])), at: Date.now() };
+  return links.mapa;
+}
+
+const semAcento = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/(\d)\s*(?:[º°]|o\b)/g, "$1º");
+/** No fim do "📘 Onde está no manual": 🔗 do PDF de cada manual que a resposta citou (no máximo 3). */
+export function comLinks(texto: string, fontes: { manual: string; arquivo: string }[], mapa: Map<string, string>): string {
+  const linhas = texto.split("\n");
+  const [i, j] = secao(linhas, "📘");
+  if (i < 0) return texto;
+  const onde = semAcento(linhas.slice(i, j).join(" "));
+  const vistos = new Set<string>();
+  const novas: string[] = [];
+  for (const f of fontes) {
+    const url = mapa.get(f.arquivo);
+    if (!url || vistos.has(url) || novas.length >= 3) continue;
+    // citado = todas as palavras do nome aparecem na seção, com o grau ("1º" ≠ "2º", "internos" ≠ "externos")
+    const palavras = semAcento(f.manual.split(/\s*[(:]/)[0]).split(/[^a-z0-9º]+/).filter((w) => (w.length >= 3 || /\d/.test(w)) && !["manual", "pje", "das", "dos", "para", "com"].includes(w));
+    if (!palavras.length || !palavras.every((w) => new RegExp(`(^|[^a-z0-9º])${w}`).test(onde))) continue;
+    vistos.add(url);
+    novas.push(`🔗 ${f.manual}: ${url}`);
+  }
+  if (!novas.length) return texto;
+  let fim = j;
+  while (fim > i + 1 && !linhas[fim - 1].trim()) fim--;
+  linhas.splice(fim, 0, ...novas);
+  return linhas.join("\n");
+}
+
 let semRedmine: { de: Trecho[]; lista: Trecho[] } | null = null;
 /** Mesma lista enquanto o cache não muda: o índice da busca fica preso à lista. */
 async function trechosSemRedmine(): Promise<Trecho[]> {

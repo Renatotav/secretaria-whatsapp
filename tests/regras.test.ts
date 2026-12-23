@@ -1316,3 +1316,30 @@ test("WhatsApp: 'manual: …' / 'pje: …' / '📘 …' vira pergunta para os ma
   assert.equal(perguntaManual("pje caiu hoje de manhã"), null);
   assert.equal(perguntaManual("gastei 20 no mercado"), null);
 });
+
+test("Manuais: 🔗 do PDF só para o manual citado no 📘, sem repetir", async () => {
+  const { comLinks } = await import("../src/lib/manuais-plantao");
+  const r = `✅ *O que fazer*\n1. x\n\n📘 *Onde está no manual*\nManual Plantão PJe 1º Grau – Usuários Externos, pág. 10\n\n💬 *Resposta pronta para o usuário*\ny.`;
+  const mapa = new Map([["a.pdf", "https://drive/a"], ["b.pdf", "https://drive/b"]]);
+  const out = comLinks(r, [
+    { manual: "Manual Plantão PJe 1º Grau – Usuários Externos", arquivo: "a.pdf" },
+    { manual: "Manual Plantão PJe 1º Grau – Usuários Externos", arquivo: "a.pdf" },
+    { manual: "Manual de Perícias", arquivo: "b.pdf" },
+  ], mapa);
+  assert.match(out, /pág\. 10\n🔗 Manual Plantão PJe 1º Grau – Usuários Externos: https:\/\/drive\/a\n\n💬/);
+  assert.equal(out.match(/🔗/g)?.length, 1);
+  assert.equal(comLinks("sem seção", [{ manual: "X", arquivo: "a.pdf" }], mapa), "sem seção");
+});
+
+test("Manuais: 🔗 não confunde 1º/2º grau nem internos/externos", async () => {
+  const { comLinks } = await import("../src/lib/manuais-plantao");
+  const r = `📘 *Onde está no manual*\nManual Plantão PJe 1° Grau – Usuários Externos, pág. 8\n\n💬 *Resposta pronta para o usuário*\ny.`;
+  const mapa = new Map([["2g.pdf", "L2"], ["1gi.pdf", "L1I"], ["1g.pdf", "L1"]]);
+  const out = comLinks(r, [
+    { manual: "Manual Plantão PJe – 2º Grau – Usuários Externos", arquivo: "2g.pdf" },
+    { manual: "Manual de Plantão – 1º Grau – Usuários Internos", arquivo: "1gi.pdf" },
+    { manual: "Manual Plantão PJe 1º Grau – Usuários Externos (agosto/2026): detalhes das telas", arquivo: "1g.pdf" },
+  ], mapa);
+  assert.match(out, /: L1\n/);
+  assert.doesNotMatch(out, /L2|L1I/);
+});

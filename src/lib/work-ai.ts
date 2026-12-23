@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { prisma } from "./prisma";
 import { promptAtivo } from "./prompts";
-import { limparRespostaManual, prepararPerguntaManual, trechosDoBanco } from "./manuais-plantao";
+import { comLinks, limparRespostaManual, linksDosManuais, prepararPerguntaManual, trechosDoBanco } from "./manuais-plantao";
 import { buscarRedmines } from "./busca-manuais";
 import { readImageText, resumoPrintPJe } from "./work-ocr";
 import { normalizeTicketId } from "./work-privacy";
@@ -120,7 +120,7 @@ async function manualDoPlantao(pergunta: string, modelo?: string, imagem?: Buffe
     model = RESERVA;
     return tentar(RESERVA);
   });
-  const text = limparRespostaManual(r.choices[0]?.message?.content?.trim() || "", pergunta, p.temIncerto);
+  const text = comLinks(limparRespostaManual(r.choices[0]?.message?.content?.trim() || "", pergunta, p.temIncerto), p.fontes, await linksDosManuais().catch(() => new Map()));
   if (!text) throw new Error("A IA não devolveu texto. Tente de novo.");
   console.log(`[trabalho] manual: ${p.fontes.length} trechos, ${r.usage?.prompt_tokens ?? 0}+${r.usage?.completion_tokens ?? 0} tokens`);
   return { skill: "manual", text: text + aviso, model, tokens: { input: r.usage?.prompt_tokens ?? 0, output: r.usage?.completion_tokens ?? 0 } };
