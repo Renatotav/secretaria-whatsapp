@@ -358,6 +358,12 @@ export async function runWorkSkill(
         .join("\n")}`;
   }
 
+  // Como a TI resolveu casos parecidos (Redmine? script? correção? orientação? SEI?), fora do "📋 Corpo".
+  if (key === "redmine") {
+    const res = await achadosResolvidos(input).catch(() => []);
+    if (res.length) out += `\n\n🧾 Como a TI resolveu casos parecidos:\n${res.map((a) => decisaoTI(a.trecho.titulo, a.trecho.texto)).join("\n")}`;
+  }
+
   return { skill: key, text: restaurar(out), model, tokens };
 }
 
@@ -403,9 +409,20 @@ export function cortarRedmine(texto: string, max = 1500): string {
   return `${texto.slice(0, Math.max(300, max - fim.length)).trimEnd()}\n[…]${fim}`;
 }
 
+async function achadosResolvidos(input: string) {
+  if (systemOf(input) !== "PJe") return [];
+  return filtrarRedmines(input, buscarRedmines(maskPersonalData(input), await trechosDoBanco().catch(() => []), 40)).slice(0, 3);
+}
+
+/** O que a TI decidiu nos Redmines resolvidos parecidos (última coluna): para o Renato ver antes de abrir. */
+export function decisaoTI(titulo: string, texto: string): string {
+  const tipo = texto.match(/\nTipo de solução:\s*(.+)/)?.[1]?.trim() || "não informado";
+  const desf = texto.match(/\nDesfecho:\s*([\s\S]*?)(?:\nTipo de solução:|$)/)?.[1]?.replace(/\s+/g, " ").trim() ?? "";
+  return `• ${titulo.slice(0, 110)}\n   ➜ *${tipo}*${desf ? ` — ${desf.slice(0, 220)}${desf.length > 220 ? "…" : ""}` : ""}`;
+}
+
 async function redminesResolvidos(input: string): Promise<string> {
-  if (systemOf(input) !== "PJe") return "";
-  const achados = filtrarRedmines(input, buscarRedmines(maskPersonalData(input), await trechosDoBanco().catch(() => []), 40)).slice(0, 3);
+  const achados = await achadosResolvidos(input);
   if (!achados.length) return "";
   return (
     "\n\n### Redmines do PJe já resolvidos com problema parecido (referência de conteúdo)\n" +

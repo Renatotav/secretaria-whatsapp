@@ -1278,3 +1278,10 @@ test("Redmine resolvido longo: o corte mantém o Desfecho e o Tipo de solução 
   assert.match(r, /Tipo de solução: correção da TI$/);
   assert.equal(cortarRedmine("curto\nDesfecho: ok"), "curto\nDesfecho: ok");
 });
+
+test("Preparar Redmine mostra a decisão da TI (Tipo de solução + Desfecho) dos resolvidos parecidos", async () => {
+  const { decisaoTI } = await import("../src/lib/work-ai");
+  const r = decisaoTI("[PJE1G] Erro na prevenção", "Situação: x\nDesfecho: Aplicado script no processo.\nTipo de solução: ajuste no processo pela sustentação (script)");
+  assert.match(r, /\*ajuste no processo pela sustentação \(script\)\* — Aplicado script no processo\./);
+  assert.match(decisaoTI("t", "Situação: x"), /\*não informado\*/);
+});
