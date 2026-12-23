@@ -1,3 +1,4 @@
+import { mkdir, writeFile } from "fs/promises";
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { prisma } from "@/lib/prisma";
@@ -191,6 +192,21 @@ export async function POST(request: Request) {
       // "fatura"/"extrato" = fatura do cartão ou extrato → leitor de extrato
       // (vários lançamentos). Antes "fatura" ia pro leitor de nota fiscal e a
       // fatura inteira virava UM gasto de supermercado.
+      // Legenda "claude" = print do computador para o Claude (no servidor) ler; só guarda.
+      if (/^\s*(?:pr[oa]\s+(?:o\s+)?)?claude\b/.test(caption)) {
+        try {
+          const { base64, mimetype } = await downloadIncomingMedia(evo, key.id ?? "", rawMessage, "imageMessage", "image/jpeg");
+          const dir = "/tmp/prints-claude";
+          await mkdir(dir, { recursive: true });
+          const nome = `${new Date().toISOString().replace(/[:.]/g, "-")}.${mimetype.includes("png") ? "png" : "jpg"}`;
+          await writeFile(`${dir}/${nome}`, Buffer.from(base64, "base64"));
+          await notifyOwner(config, "📎 Guardei o print pro Claude. Agora é só falar com ele.");
+        } catch (err) {
+          console.error("[webhook] falha ao guardar print pro Claude", err);
+          await notifyOwner(config, "⚠️ Não consegui guardar o print. Tenta mandar de novo.");
+        }
+        return NextResponse.json({ ok: true });
+      }
       const isStatement = caption.includes("fatura") || caption.includes("extrato");
       const isInvoice = !isStatement && (caption.includes("nota") || caption.includes("mercado") || caption.includes("recibo") || caption.includes("cupom"));
       
