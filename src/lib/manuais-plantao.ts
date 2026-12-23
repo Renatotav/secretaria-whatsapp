@@ -18,6 +18,14 @@ export async function trechosDoBanco(): Promise<Trecho[]> {
   return trechos;
 }
 
+let semRedmine: { de: Trecho[]; lista: Trecho[] } | null = null;
+/** Mesma lista enquanto o cache não muda: o índice da busca fica preso à lista. */
+async function trechosSemRedmine(): Promise<Trecho[]> {
+  const todos = await trechosDoBanco();
+  if (semRedmine?.de !== todos) semRedmine = { de: todos, lista: todos.filter((t) => t.base !== "redmine") };
+  return semRedmine.lista;
+}
+
 /** Redmine vem do chamado real: já foi limpo antes de carregar, e passa de novo na máscara antes de ir para a IA. */
 export function limparRedmine(t: Trecho): Trecho {
   const cnj = (x: string) => x.replace(/(?<!\d)\d{7}-?\d{2}\.?\d{4}\.?\d\.?\d{2}\.?\d{4}(?!\d)/g, "[processo]");
@@ -32,7 +40,6 @@ Quando a pergunta trouxer dia, horário, classe ou tarefa, aplique as regras dos
 Processo NOVO protocolado com plantão aparece no plantão em [Gab] - Outras Diligências - ANALISAR TRIAGEM INICIAL (Comunicado de Mandado de Prisão e Auto de Prisão em Flagrante: CERTIFICAR ANTECEDENTES PENAIS; Medida Protetiva de Urgência: MINUTAR DECISÃO DE MEDIDA PROTETIVA DE URGÊNCIA; vindo do Núcleo de Custódia: ANALISAR AUTOS REMETIDOS PELO NÚCLEO DE CUSTÓDIA). ANALISAR PETIÇÃO é só para petição intermediária em processo que já existe: nunca a indique para processo recém-protocolado.
 Trecho marcado "caso real do suporte" é um atendimento real do plantão, não é manual. Use quando a pergunta descrever o mesmo sintoma e diga o que aconteceu e como foi resolvido. Em "Onde está no manual" escreva "Não está no manual: caso já atendido pelo suporte do plantão" e, se o caso citar manual e página, cite também esse manual e essa página. Se o caso diz "Vai para a TI", o "O que fazer" diz que é erro do sistema para encaminhar à TI e o que mandar junto (número do processo e histórico de tarefas), e a resposta pronta diz, em primeira pessoa, que vou encaminhar para a equipe técnica e retorno.
 Trecho marcado "treinamento oficial" vem de treinamento dado pelo tribunal: vale como manual; cite pelo nome do trecho, sem página.
-Trecho marcado "Redmine resolvido" é um chamado que a equipe de sustentação do PJe já resolveu (dados pessoais trocados por [nome], [cpf], [processo]). Use só se a pergunta descrever o mesmo problema: diga que já aconteceu antes, o que foi verificado e como foi resolvido, usando a linha "Tipo de solução" (o Desfecho é a última nota do Redmine). Pelo tipo: correção da TI ou ajuste/script da sustentação → o "O que fazer" é abrir Redmine pedindo a mesma correção; orientação ao usuário → passe a orientação do Desfecho; SEI ou fora do PJe → diga que esse caso não é do PJe; fechado sem ação ou sem solução → diga isso, sem inventar solução; "não diz como"/"não informado"/requisição no Assyst → diga que foi resolvido mas o Redmine não registra como. Se ajudar, mostre o título no mesmo padrão do Redmine resolvido ("[PJE1G] …" / "[PJE2G] …"). Em "Onde está no manual" escreva "Não está no manual: Redmine já resolvido" (sem número do Redmine). Nunca copie [nome], [cpf] ou [processo] para a resposta. Se o Redmine não for do mesmo problema, ignore.
 Trecho marcado "material do PJeBot" vem dos infográficos e manuais oficiais do PJe (texto tirado do PDF): vale como manual. Cite pelo nome do material, sem página (ex.: "Infográfico Remessa ao CEJUSC"). Se ele contradiz um manual do plantão numa pergunta de plantão, vale o manual do plantão.
 Trecho do "Regimento Interno do TJCE" é norma do tribunal (competência dos órgãos, distribuição, prevenção, sessões, prazos, recursos internos): use para dizer quem é competente ou qual a regra, citando o artigo (ex.: "Regimento Interno do TJCE, art. 4º"). Ele não ensina a mexer no sistema: tarefa, botão e transição vêm só dos manuais.
 Trecho marcado "boletim oficial" é atualização do PJe posterior aos manuais: quando contradiz o manual, vale o boletim. Cite como "Boletim de Atualizações do PJe 02/2026, pág. 1".
@@ -62,7 +69,8 @@ Se o passo a passo vier do manual de outro fluxo ou grau (ex.: o manual criminal
 Se a resposta muda entre 1º e 2º grau ou entre cível e criminal e a pergunta não diz qual é, responda os casos em linhas separadas e curtas. Nunca peça nem repita CPF, telefone ou nome de parte.`;
 
 export async function prepararPerguntaManual(pergunta: string, k = 6) {
-  const achados = buscarManuais(pergunta, await trechosDoBanco(), k);
+  // Redmine resolvido fica só no "Preparar Redmine" (pedido do Renato, 23/12): a dúvida responde só com manual.
+  const achados = buscarManuais(pergunta, await trechosSemRedmine(), k);
   const user = `Pergunta do atendimento:\n"""${pergunta.trim().slice(0, 3000)}"""\n\nTrechos dos manuais (do mais parecido para o menos):\n\n${contextoParaIA(achados)}`;
   return {
     temBase: achados.length > 0,
