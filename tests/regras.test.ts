@@ -1292,3 +1292,10 @@ test("Redmine com Desfecho cedo e longo: o corte não repete o começo do Desfec
   assert.equal(r.split("Desfecho:").length - 1, 1);
   assert.match(r, /Tipo de solução: orientação ao usuário \(procedimento\)$/);
 });
+
+test("Busca dos manuais: E-CARTA vira uma palavra só (não 'e' + 'carta' de carta precatória)", async () => {
+  const { termos } = await import("../src/lib/busca-manuais");
+  const t = termos("Como enviar pelo E-CARTA?");
+  assert.ok(t.includes(termos("ecarta")[0]), t.join(" "));
+  assert.ok(termos("alterar a competência", true).length > termos("alterar a competência").length);
+});

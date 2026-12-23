@@ -40,6 +40,7 @@ export function normalizar(s: string): string {
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[º°ª]/g, " ")
+    .replace(/\be-?cartas?\b/g, " ecarta carta ") // "E-CARTA" virava "e" + "carta" e puxava carta precatória (teste 23/12)
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
@@ -87,6 +88,8 @@ const SINONIMOS: [RegExp, string][] = [
   [/\bdevolu\w* (do )?mandado\b|\boficial devolv|\bdevolv\w* (o )?mandado\b/, " aguardar devolucao mandado finalizar movimentar antes "],
   // "quantos desembargadores tem o tribunal" (12/2026: vinha o Art. 4º; a resposta é o Art. 3º, "composto de 55 desembargadores").
   [/\bquant\w* desembargador|\bnumero de desembargador/, " composto desembargadores escolhidos sede jurisdicao "],
+  // "alterar a competência" = transição "Alterar competência no mesmo Órgão Julgador" (teste 23/12: perdia para declínio no plantão).
+  [/\balter\w* (a |da )?competencia\b/, " alterar competencia mesmo orgao julgador "],
   // O manual escreve "MP"; o usuário, "ministério público" ou "promotor" (13/11).
   [/\bministerio publico\b|\bpromotor/, " mp "],
   // "a vara não consegue movimentar" = processo esperando o plantão devolver (13/11).
@@ -97,7 +100,9 @@ const SINONIMOS: [RegExp, string][] = [
   [/\bnao (forem|for|sao|seja|sejam|e) (materia )?de plantao\b|\bmaterias? que nao\b/, " materias atendidas plantao exclusivamente urgente classes "],
   // "mandar para o plantão do 2º grau" = remessa por declínio de competência (13/11).
   // Só quando é MANDAR para o plantão do 2º grau: "remeti por engano no plantão do 2º grau" não é declínio (13/11).
-  [/\b(mandar|manda|remeter|remeto|enviar|envio|encaminhar|subir)\b[^.?!]{0,40}\bplantao do (2|segundo)\s*(o\s*)?grau\b|\bdeclin/, " remeter plantao 2 grau declinio competencia "],
+  [/\b(mandar|manda|remeter|remeto|enviar|envio|encaminhar|subir)\b[^.?!]{0,40}\bplantao do (2|segundo)\s*(o\s*)?grau\b/, " remeter plantao 2 grau declinio competencia "],
+  // "declínio" sem falar de plantão: remessa entre instâncias fora do plantão (teste 23/12: só vinha o plantão).
+  [/\bdeclin/, " remeter remessa entre instancias declinio competencia "],
   // Revisão de sábado (13/11): jeito do usuário falar.
   [/\b(dois|2) lugares\b|\bao mesmo tempo\b|\bduas tarefas\b|\bduplicad/, " mesmo tempo aguardar retorno plantao triagem inicial copia "],
   [/\bvarias\b|\bvarios\b|\bde uma vez\b|\bem massa\b|\bem bloco\b/, " lote "],
