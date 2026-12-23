@@ -144,7 +144,8 @@ const SOBRE_ALERTA = /alerta|aviso|pop.?up|protocol|sexta|v[ée]spera|interior|c
 
 export function limparRespostaManual(texto: string, pergunta?: string, temIncerto = true): string {
   // O modelo às vezes troca o ícone do título: "⚠️ *Onde está no manual*" (13/11).
-  let linhas = texto.split("\n").map((l) => l.replace(/^\s*⚠️\s*(\*?Onde está no manual)/i, "📘 $1"));
+  // **negrito** (markdown) vira *negrito* do WhatsApp (gemini, 23/12).
+  let linhas = texto.replace(/\*\*(.+?)\*\*/g, "*$1*").split("\n").map((l) => l.replace(/^\s*⚠️\s*(\*?Onde está no manual)/i, "📘 $1"));
 
   // Sem nenhum "ponto incerto" entre os trechos enviados, um ⚠️ de divergência foi inventado: sai (fica só a linha fixa) (13/11).
   if (!temIncerto)

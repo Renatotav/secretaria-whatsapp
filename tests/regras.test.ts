@@ -1374,3 +1374,8 @@ test("Manuais: revisão de português só vale se a estrutura ficou igual", asyn
   assert.equal(estruturaIgual(a, "O agendamento é feito ali. Ok."), false);
   assert.equal(estruturaIgual(a, a + "\n\nComparativo: …".repeat(5)), false);
 });
+
+test("Manuais: **negrito** vira *negrito* do WhatsApp", async () => {
+  const { limparRespostaManual } = await import("../src/lib/manuais-plantao");
+  assert.match(limparRespostaManual("✅ *O que fazer*\n1. Clique em **GRAVAR** e **REMETER**."), /em \*GRAVAR\* e \*REMETER\*\./);
+});

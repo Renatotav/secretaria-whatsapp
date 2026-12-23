@@ -82,6 +82,8 @@ const FALLBACK: Record<string, string> = {
 
 const MAX_TEXT = 20_000;
 
+const MODELO_MANUAL = "google/gemini-3.7-flash";
+
 // Revisor treinado no haiku (23/12: 15+15+12 frases com erro, 121/126; resposta certa volta igual). Prova em jobs tmp/revisor.
 const REVISOR = `Você é revisor de português do Brasil. Recebe uma resposta de atendimento do PJe e devolve O MESMO TEXTO só com a gramática corrigida.
 
@@ -96,13 +98,13 @@ Não mude mais nada: mantenha as palavras, a ordem, as quebras de linha, os emoj
 Responda só com o texto corrigido, sem comentário.`;
 
 /** Revisão de português da resposta do 📘 Manuais; se mexer na estrutura (seção sumiu, tamanho mudou muito) ou falhar, fica o original. */
-export async function revisarPortugues(texto: string, modelo?: string): Promise<string> {
+export async function revisarPortugues(texto: string): Promise<string> {
   try {
     const config = await prisma.agentConfig.findFirst({ select: { openrouterApiKey: true, workAiModel: true } });
     if (!config?.openrouterApiKey) return texto;
     const client = new OpenAI({ apiKey: config.openrouterApiKey, baseURL: "https://openrouter.ai/api/v1", timeout: 30_000, maxRetries: 0 });
     const r = await client.chat.completions.create({
-      model: modelo || config.workAiModel || "anthropic/claude-haiku-5.5",
+      model: "anthropic/claude-haiku-5.5", // o revisor foi treinado nele
       max_tokens: 2500,
       ...({ reasoning: { enabled: false } } as object),
       ...(SO_ZDR as object),
@@ -138,7 +140,8 @@ async function manualDoPlantao(pergunta: string, modelo?: string, imagem?: Buffe
   if (!p.temBase) return { skill: "manual", text: "📘 Não achei nada sobre isso nos manuais.", model: "busca", tokens: { input: 0, output: 0 } };
   const config = await prisma.agentConfig.findFirst({ select: { openrouterApiKey: true, workAiModel: true } });
   if (!config?.openrouterApiKey) throw new Error("A secretária está sem chave do OpenRouter (Configurações).");
-  let model = modelo || config.workAiModel || "anthropic/claude-sonnet-5.5";
+  // Modelo próprio do 📘 (23/12: prova com 5 perguntas × 2 — gemini-3.7-flash 10/10 como o sonnet, haiku 8/10 mandava o caminho do plantão).
+  let model = modelo || MODELO_MANUAL;
   // Plantão (13/11): no máximo 45 s por modelo, sem repetir; se o principal falhar, tenta uma vez a reserva (também ZDR). Pior caso: ~90 s.
   const client = new OpenAI({ apiKey: config.openrouterApiKey, baseURL: "https://openrouter.ai/api/v1", timeout: 45_000, maxRetries: 0 });
   const pedir = (m: string, raciocinio: number) =>
@@ -161,7 +164,7 @@ async function manualDoPlantao(pergunta: string, modelo?: string, imagem?: Buffe
   const rascunho = limparRespostaManual(r.choices[0]?.message?.content?.trim() || "", pergunta, p.temIncerto);
   if (!rascunho) throw new Error("A IA não devolveu texto. Tente de novo.");
   // Revisão de português pelo corretor (pedido do Renato, 23/12: "A agendamento"); os 🔗 entram depois, fora da revisão.
-  const text = comLinks(await revisarPortugues(rascunho, modelo), p.fontes, await linksDosManuais().catch(() => new Map()));
+  const text = comLinks(await revisarPortugues(rascunho), p.fontes, await linksDosManuais().catch(() => new Map()));
   console.log(`[trabalho] manual: ${p.fontes.length} trechos, ${r.usage?.prompt_tokens ?? 0}+${r.usage?.completion_tokens ?? 0} tokens`);
   return { skill: "manual", text: text + aviso, model, tokens: { input: r.usage?.prompt_tokens ?? 0, output: r.usage?.completion_tokens ?? 0 } };
 }
