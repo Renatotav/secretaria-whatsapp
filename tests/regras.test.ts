@@ -1268,3 +1268,13 @@ test("prompt do manual: caso do suporte não é manual; TI em primeira pessoa; C
   assert.doesNotMatch(SYSTEM_MANUAL, /a CATI\/Catinet ou abrir chamado/);
 });
 
+
+test("Redmine resolvido longo: o corte mantém o Desfecho e o Tipo de solução (resposta da TI)", async () => {
+  const { cortarRedmine } = await import("../src/lib/work-ai");
+  const texto = `Situação: ${"x".repeat(1400)}\nTestes: ${"y".repeat(400)}\nCorreção pedida: ajustar\nDesfecho: ${"corrigido pela TI ".repeat(80)}\nTipo de solução: correção da TI`;
+  const r = cortarRedmine(texto);
+  assert.ok(r.length <= 1600, String(r.length));
+  assert.match(r, /\nDesfecho: corrigido pela TI/);
+  assert.match(r, /Tipo de solução: correção da TI$/);
+  assert.equal(cortarRedmine("curto\nDesfecho: ok"), "curto\nDesfecho: ok");
+});

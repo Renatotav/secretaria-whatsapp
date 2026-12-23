@@ -391,6 +391,18 @@ export function filtrarRedmines<T extends { trecho: { titulo: string } }>(input:
   return achados.map((a, i) => ({ a, i, n: nota(a) })).sort((x, y) => y.n - x.n || x.i - y.i).map((x) => x.a);
 }
 
+/** Corta o Redmine resolvido sem perder a resposta da TI: o Desfecho e o Tipo de solução ficam no fim do texto. */
+export function cortarRedmine(texto: string, max = 1500): string {
+  if (texto.length <= max) return texto;
+  const i = texto.indexOf("\nDesfecho:");
+  if (i < 0) return texto.slice(0, max);
+  const j = texto.indexOf("\nTipo de solução:", i);
+  const tipo = j < 0 ? "" : texto.slice(j).split("\n").slice(0, 2).join("\n");
+  const desfecho = texto.slice(i, j < 0 ? undefined : j);
+  const fim = (desfecho.length > 800 ? `${desfecho.slice(0, 800).trimEnd()} […]` : desfecho) + tipo;
+  return `${texto.slice(0, Math.max(300, max - fim.length)).trimEnd()}\n[…]${fim}`;
+}
+
 async function redminesResolvidos(input: string): Promise<string> {
   if (systemOf(input) !== "PJe") return "";
   const achados = filtrarRedmines(input, buscarRedmines(maskPersonalData(input), await trechosDoBanco().catch(() => []), 40)).slice(0, 3);
@@ -400,7 +412,7 @@ async function redminesResolvidos(input: string): Promise<string> {
     "Use para escolher um título no mesmo padrão ([PJE1G]/[PJE2G] – …), lembrar testes que fazem sentido e pedir a correção que resolveu. " +
     "Só se for o MESMO problema do chamado recebido; se não for, ignore. NÃO copie [nome], [cpf], [processo], datas ou números deles. " +
     "Estrutura e tom continuam os dos modelos do Renato acima.\n\n" +
-    achados.map((a, i) => `--- Resolvido ${i + 1}: ${a.trecho.titulo}\n${a.trecho.texto.slice(0, 1500)}`).join("\n\n")
+    achados.map((a, i) => `--- Resolvido ${i + 1}: ${a.trecho.titulo}\n${cortarRedmine(a.trecho.texto)}`).join("\n\n")
   );
 }
 
