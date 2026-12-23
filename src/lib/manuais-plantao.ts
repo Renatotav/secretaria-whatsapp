@@ -120,6 +120,12 @@ export function limparRespostaManual(texto: string, pergunta?: string, temIncert
       return true;
     });
 
+  // 💡 vazio ("Não há caso real do suporte…"): a seção inteira sai (haiku escrevia mesmo sem caso, 23/12).
+  {
+    const [ci, cj] = secao(linhas, "💡");
+    if (ci >= 0 && /\b(n[aã]o h[aá]|nenhum|sem)\s+caso/i.test(linhas.slice(ci, cj).join(" "))) linhas.splice(ci, cj - ci);
+  }
+
   // 0) Linha fixa de Fortaleza × interior em pergunta que não é de alerta/protocolo/horário: sai.
   if (pergunta !== undefined && !SOBRE_ALERTA.test(pergunta)) {
     const i = linhas.findIndex((l) => l.trim().startsWith("⚠️") && /vale para todas as comarcas/i.test(l));

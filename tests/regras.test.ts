@@ -1299,3 +1299,10 @@ test("Busca dos manuais: E-CARTA vira uma palavra só (não 'e' + 'carta' de car
   assert.ok(t.includes(termos("ecarta")[0]), t.join(" "));
   assert.ok(termos("alterar a competência", true).length > termos("alterar a competência").length);
 });
+
+test("Manuais: seção 💡 sem caso real some; com caso real fica", async () => {
+  const { limparRespostaManual } = await import("../src/lib/manuais-plantao");
+  const base = (meio: string) => `🧭 *O que aconteceu*\nx\n\n✅ *O que fazer*\n1. y\n\n${meio}📘 *Onde está no manual*\nManual X, pág. 1\n\n💬 *Resposta pronta para o usuário*\nz.`;
+  assert.doesNotMatch(limparRespostaManual(base("💡 *Já aconteceu no suporte*\nNão há caso real do suporte para esta pergunta.\n\n")), /💡|caso real/);
+  assert.match(limparRespostaManual(base("💡 *Já aconteceu no suporte*\nO MP mandou a manifestação por e-mail.\n\n")), /💡[\s\S]*e-mail/);
+});
