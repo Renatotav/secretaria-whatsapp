@@ -1317,6 +1317,10 @@ test("WhatsApp: 'manual: …' / 'pje: …' / '📘 …' vira pergunta para os ma
   assert.equal(perguntaManual("Onde agendo a perícia no PJe? Em qual tarefa?"), "Onde agendo a perícia no PJe? Em qual tarefa?");
   assert.equal(perguntaManual("como juntar petição no pje"), "como juntar petição no pje");
   assert.equal(perguntaManual("onde agendo o dentista?"), null);
+  assert.equal(perguntaManual("O processo foi distribuído errado no 1º grau e deveria ser do Tribunal. Como remeto por declínio de competência?")?.startsWith("O processo"), true);
+  assert.equal(perguntaManual("como juntar a petição de habilitação?"), "como juntar a petição de habilitação?");
+  for (const pessoal of ["quanto gastei no mercado?", "qual o limite do cartão?", "como está meu financeiro?", "que horas é a consulta amanhã?", "posso comprar um tênis de 300?", "o que comi ontem?"])
+    assert.equal(perguntaManual(pessoal), null, pessoal);
   assert.equal(perguntaManual("gastei 20 no mercado"), null);
 });
 
@@ -1345,6 +1349,9 @@ test("Manuais: 🔗 não confunde 1º/2º grau nem internos/externos", async () 
   ], mapa);
   assert.match(out, /: L1\n/);
   assert.doesNotMatch(out, /L2|L1I/);
+  // palavras espalhadas em linhas diferentes não contam
+  const r2 = `📘 *Onde está no manual*\n- Infográfico, trecho "1º GRAU para 2º GRAU".\n- Manual de Plantão 1º Grau – Fluxo Cível – Usuários Internos, pág. 20\n\n💬 *Resposta pronta para o usuário*\ny.`;
+  assert.doesNotMatch(comLinks(r2, [{ manual: "Manual de Plantão – 2º Grau – Usuários Internos", arquivo: "2gi.pdf" }], new Map([["2gi.pdf", "L2I"]])), /L2I/);
 });
 
 test("Busca: regra do mesmo material entra junto (condição 'só vale se…')", async () => {

@@ -34,7 +34,8 @@ export function comLinks(texto: string, fontes: { manual: string; arquivo: strin
   const linhas = texto.split("\n");
   const [i, j] = secao(linhas, "📘");
   if (i < 0) return texto;
-  const onde = semAcento(linhas.slice(i, j).join(" "));
+  // por linha: palavras de linhas diferentes não somam ("2º grau" de uma + "usuários internos" de outra) (23/12)
+  const onde = linhas.slice(i, j).map(semAcento);
   const vistos = new Set<string>();
   const novas: string[] = [];
   for (const f of fontes) {
@@ -42,7 +43,7 @@ export function comLinks(texto: string, fontes: { manual: string; arquivo: strin
     if (!url || vistos.has(url) || novas.length >= 3) continue;
     // citado = todas as palavras do nome aparecem na seção, com o grau ("1º" ≠ "2º", "internos" ≠ "externos")
     const palavras = semAcento(f.manual.split(/\s*[(:]/)[0]).split(/[^a-z0-9º]+/).filter((w) => (w.length >= 3 || /\d/.test(w)) && !["manual", "pje", "das", "dos", "para", "com"].includes(w));
-    if (!palavras.length || !palavras.every((w) => new RegExp(`(^|[^a-z0-9º])${w}`).test(onde))) continue;
+    if (!palavras.length || !onde.some((l) => palavras.every((w) => new RegExp(`(^|[^a-z0-9º])${w}`).test(l)))) continue;
     vistos.add(url);
     novas.push(`🔗 ${f.manual}: ${url}`);
   }
