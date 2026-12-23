@@ -82,6 +82,44 @@ const FALLBACK: Record<string, string> = {
 
 const MAX_TEXT = 20_000;
 
+// Revisor treinado no haiku (23/12: 15+15+12 frases com erro, 121/126; resposta certa volta igual). Prova em jobs tmp/revisor.
+const REVISOR = `Você é revisor de português do Brasil. Recebe uma resposta de atendimento do PJe e devolve O MESMO TEXTO só com a gramática corrigida.
+
+Leia frase por frase e confira, nesta ordem:
+1. A PRIMEIRA PALAVRA de cada frase e de cada item: se for artigo (O, A, Os, As, Um, Uma), ele tem que ter o gênero e o número do substantivo logo depois. "A" antes de substantivo masculino está errado ("A agendamento" → "O agendamento"; "A pedido de vista foi registrado" → "O pedido de vista foi registrado").
+2. Todo artigo, adjetivo, particípio e numeral concorda com o seu substantivo ("os dois perfil" → "os dois perfis"; "mais de uma competências" → "mais de uma competência"; "é lançado a movimentação" → "é lançada a movimentação").
+3. Todo verbo concorda com o sujeito, inclusive sujeito composto ("O sistema exibem" → "O sistema exibe"; "a Secretaria e o Gabinete pode" → "podem").
+4. Tratamento: o texto fala com "você". Todo verbo no imperativo de "tu" vira o de "você": avisa → avise, manda → mande, abre → abra, escolhe → escolha, clica → clique, envia → envie, confere → confira, faz → faça (também depois de "me": "me avisa" → "me avise", "me manda" → "me mande").
+5. Crase ("vai a tarefa" → "vai à tarefa"), acentos que faltam ("Voce" → "Você") e pronome ("quando informa-se" → "quando se informa").
+
+Não mude mais nada: mantenha as palavras, a ordem, as quebras de linha, os emojis, os títulos entre *asteriscos*, a numeração, os links, os números e os nomes entre colchetes ou em MAIÚSCULAS (nomes de tarefa e de botão do PJe) exatamente como estão.
+Responda só com o texto corrigido, sem comentário.`;
+
+/** Revisão de português da resposta do 📘 Manuais; se mexer na estrutura (seção sumiu, tamanho mudou muito) ou falhar, fica o original. */
+export async function revisarPortugues(texto: string, modelo?: string): Promise<string> {
+  try {
+    const config = await prisma.agentConfig.findFirst({ select: { openrouterApiKey: true, workAiModel: true } });
+    if (!config?.openrouterApiKey) return texto;
+    const client = new OpenAI({ apiKey: config.openrouterApiKey, baseURL: "https://openrouter.ai/api/v1", timeout: 30_000, maxRetries: 0 });
+    const r = await client.chat.completions.create({
+      model: modelo || config.workAiModel || "anthropic/claude-haiku-5.5",
+      max_tokens: 2500,
+      ...({ reasoning: { enabled: false } } as object),
+      ...(SO_ZDR as object),
+      messages: [{ role: "system", content: REVISOR }, { role: "user", content: texto }],
+    });
+    const t = r.choices[0]?.message?.content?.trim() || "";
+    return estruturaIgual(texto, t) ? t : texto;
+  } catch (err) {
+    console.error("[trabalho] manual: revisão de português falhou:", err instanceof Error ? err.message.slice(0, 120) : err);
+    return texto;
+  }
+}
+export function estruturaIgual(antes: string, depois: string): boolean {
+  const secoes = (x: string) => (x.match(/^\s*(🧭|✅|💡|📘|⚠️|💬)/gmu) ?? []).join("");
+  return secoes(antes) === secoes(depois) && depois.length > antes.length * 0.8 && depois.length < antes.length * 1.2;
+}
+
 /**
  * Skill "manual": dúvida de atendimento do PJe (plantão e outros manuais) respondida só com os trechos dos manuais
  * (busca no servidor, sem IA; a IA só redige). O texto chega mascarado e não é guardado.
@@ -120,8 +158,10 @@ async function manualDoPlantao(pergunta: string, modelo?: string, imagem?: Buffe
     model = RESERVA;
     return tentar(RESERVA);
   });
-  const text = comLinks(limparRespostaManual(r.choices[0]?.message?.content?.trim() || "", pergunta, p.temIncerto), p.fontes, await linksDosManuais().catch(() => new Map()));
-  if (!text) throw new Error("A IA não devolveu texto. Tente de novo.");
+  const rascunho = limparRespostaManual(r.choices[0]?.message?.content?.trim() || "", pergunta, p.temIncerto);
+  if (!rascunho) throw new Error("A IA não devolveu texto. Tente de novo.");
+  // Revisão de português pelo corretor (pedido do Renato, 23/12: "A agendamento"); os 🔗 entram depois, fora da revisão.
+  const text = comLinks(await revisarPortugues(rascunho, modelo), p.fontes, await linksDosManuais().catch(() => new Map()));
   console.log(`[trabalho] manual: ${p.fontes.length} trechos, ${r.usage?.prompt_tokens ?? 0}+${r.usage?.completion_tokens ?? 0} tokens`);
   return { skill: "manual", text: text + aviso, model, tokens: { input: r.usage?.prompt_tokens ?? 0, output: r.usage?.completion_tokens ?? 0 } };
 }

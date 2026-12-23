@@ -1359,3 +1359,11 @@ test("Busca: regra do mesmo material entra junto (condição 'só vale se…')",
   assert.ok(r.some((a) => a.trecho.id === "alterar#regra-99"));
   assert.ok(!r.some((a) => a.trecho.id === "outro#regra-98"));
 });
+
+test("Manuais: revisão de português só vale se a estrutura ficou igual", async () => {
+  const { estruturaIgual } = await import("../src/lib/work-ai");
+  const a = "🧭 *O que aconteceu*\nA agendamento é feito ali.\n\n💬 *Resposta pronta para o usuário*\nOk.";
+  assert.equal(estruturaIgual(a, a.replace("A agendamento", "O agendamento")), true);
+  assert.equal(estruturaIgual(a, "O agendamento é feito ali. Ok."), false);
+  assert.equal(estruturaIgual(a, a + "\n\nComparativo: …".repeat(5)), false);
+});
