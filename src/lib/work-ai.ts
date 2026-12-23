@@ -106,7 +106,7 @@ async function manualDoPlantao(pergunta: string, modelo?: string, imagem?: Buffe
   const pedir = (m: string, raciocinio: number) =>
     client.chat.completions.create({
       model: m,
-      max_tokens: 900 + raciocinio,
+      max_tokens: 1400 + raciocinio, // 900 cortava a resposta pronta (teste com haiku 23/12: 4 de 10)
       ...({ reasoning: raciocinio ? { max_tokens: raciocinio } : { enabled: false } } as object),
       ...(SO_ZDR as object),
       messages: [{ role: "system", content: p.system }, { role: "user", content: p.user }],
