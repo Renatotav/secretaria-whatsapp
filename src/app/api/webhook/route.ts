@@ -189,13 +189,11 @@ export async function POST(request: Request) {
 
     if (isSelfChat && rawMessage.imageMessage) {
       const caption = ((rawMessage.imageMessage as Record<string, string>).caption || "").toLowerCase();
-      // "fatura"/"extrato" = fatura do cartão ou extrato → leitor de extrato
-      // (vários lançamentos). Antes "fatura" ia pro leitor de nota fiscal e a
-      // fatura inteira virava UM gasto de supermercado.
       // Legenda "claude" = print do computador para o Claude (no servidor) ler; só guarda.
       if (/^\s*(?:pr[oa]\s+(?:o\s+)?)?claude\b/.test(caption)) {
         try {
           const { base64, mimetype } = await downloadIncomingMedia(evo, key.id ?? "", rawMessage, "imageMessage", "image/jpeg");
+          if (!base64) throw new Error("imagem sem base64");
           const dir = "/tmp/prints-claude";
           await mkdir(dir, { recursive: true });
           const nome = `${new Date().toISOString().replace(/[:.]/g, "-")}.${mimetype.includes("png") ? "png" : "jpg"}`;
@@ -207,6 +205,9 @@ export async function POST(request: Request) {
         }
         return NextResponse.json({ ok: true });
       }
+      // "fatura"/"extrato" = fatura do cartão ou extrato → leitor de extrato
+      // (vários lançamentos). Antes "fatura" ia pro leitor de nota fiscal e a
+      // fatura inteira virava UM gasto de supermercado.
       const isStatement = caption.includes("fatura") || caption.includes("extrato");
       const isInvoice = !isStatement && (caption.includes("nota") || caption.includes("mercado") || caption.includes("recibo") || caption.includes("cupom"));
       

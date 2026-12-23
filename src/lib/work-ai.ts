@@ -241,7 +241,8 @@ export async function runWorkSkill(
 
   // Redmine: junta 2–3 aberturas reais dele (coluna "ABERTURA DO REDMINE" da
   // planilha) do mesmo sistema, como modelo de estilo — SAJMP/MP, MNI, PJe…
-  if (key === "redmine") context += (await redmineModels(input)) + (await redminesResolvidos(input));
+  const resolvidos = key === "redmine" ? await achadosResolvidos(input).catch(() => []) : [];
+  if (key === "redmine") context += (await redmineModels(input)) + redminesResolvidos(resolvidos);
   // Planilha: 3 resoluções recentes dele como modelo de estilo (já mascaradas na Central).
   if (key === "planilha") {
     const ex = await prisma.workTicket.findMany({
@@ -360,8 +361,7 @@ export async function runWorkSkill(
 
   // Como a TI resolveu casos parecidos (Redmine? script? correção? orientação? SEI?), fora do "📋 Corpo".
   if (key === "redmine") {
-    const res = await achadosResolvidos(input).catch(() => []);
-    if (res.length) out += `\n\n🧾 Como a TI resolveu casos parecidos:\n${res.map((a) => decisaoTI(a.trecho.titulo, a.trecho.texto)).join("\n")}`;
+    if (resolvidos.length) out += `\n\n🧾 Como a TI resolveu casos parecidos:\n${resolvidos.map((a) => decisaoTI(a.trecho.titulo, a.trecho.texto)).join("\n")}`;
   }
 
   return { skill: key, text: restaurar(out), model, tokens };
@@ -406,7 +406,7 @@ export function cortarRedmine(texto: string, max = 1500): string {
   const tipo = j < 0 ? "" : texto.slice(j).split("\n").slice(0, 2).join("\n");
   const desfecho = texto.slice(i, j < 0 ? undefined : j);
   const fim = (desfecho.length > 800 ? `${desfecho.slice(0, 800).trimEnd()} […]` : desfecho) + tipo;
-  return `${texto.slice(0, Math.max(300, max - fim.length)).trimEnd()}\n[…]${fim}`;
+  return `${texto.slice(0, Math.min(i, Math.max(300, max - fim.length))).trimEnd()}\n[…]${fim}`;
 }
 
 async function achadosResolvidos(input: string) {
@@ -421,8 +421,7 @@ export function decisaoTI(titulo: string, texto: string): string {
   return `• ${titulo.slice(0, 110)}\n   ➜ *${tipo}*${desf ? ` — ${desf.slice(0, 220)}${desf.length > 220 ? "…" : ""}` : ""}`;
 }
 
-async function redminesResolvidos(input: string): Promise<string> {
-  const achados = await achadosResolvidos(input);
+function redminesResolvidos(achados: Awaited<ReturnType<typeof achadosResolvidos>>): string {
   if (!achados.length) return "";
   return (
     "\n\n### Redmines do PJe já resolvidos com problema parecido (referência de conteúdo)\n" +

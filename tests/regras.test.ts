@@ -1285,3 +1285,10 @@ test("Preparar Redmine mostra a decisão da TI (Tipo de solução + Desfecho) do
   assert.match(r, /\*ajuste no processo pela sustentação \(script\)\* — Aplicado script no processo\./);
   assert.match(decisaoTI("t", "Situação: x"), /\*não informado\*/);
 });
+
+test("Redmine com Desfecho cedo e longo: o corte não repete o começo do Desfecho", async () => {
+  const { cortarRedmine } = await import("../src/lib/work-ai");
+  const r = cortarRedmine(`Situação: curta\nDesfecho: ${"resposta ".repeat(200)}\nTipo de solução: orientação ao usuário (procedimento)`);
+  assert.equal(r.split("Desfecho:").length - 1, 1);
+  assert.match(r, /Tipo de solução: orientação ao usuário \(procedimento\)$/);
+});
