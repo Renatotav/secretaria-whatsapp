@@ -66,10 +66,14 @@ async function describeTicket(rawId: string): Promise<string> {
 
 /** Responde ao comando do trabalho, ou null se a mensagem não é um deles. */
 // Assunto de processo/PJe (23/12: "distribuído errado… declínio de competência" sem a palavra PJe caiu na conversa).
+// Só termos que não aparecem na vida pessoal (23/12: "juntar dinheiro", "juiz de paz", "competência da fatura" iam para os manuais).
 const TRABALHO = new RegExp(
-  "\\b(pje|processos?|tarefas?|peti[cç][aãoõ]|intima[cç]|expedientes?|per[ií]cias?|peritos?|plant[aã]o|decl[ií]nio|compet[eê]ncia|protocol|distribu[ií]|redistribu|mandados?|alvar[aá]|certid[aã]o|tr[aâ]nsito em julgado|magistrad|ju[ií]z|ju[ií]za|desembargador|vara|comarca|minist[eé]rio p[uú]blico|advogad|audi[eê]ncia|senten[cç]a|despacho|decurso|movimenta|remess|juntar|juntada|cita[cç][aã]o|autos|sigilo|habeas|cejusc|precat[oó]ria|e-?carta|sae|siper)\\b",
+  "\\b(pje|processos?|tarefas?|transi[cç][aãoõ]|peti[cç][aãoõ]|intima[cç]|expedientes?|per[ií]cias?|peritos?|plant[aã]o|decl[ií]nio|compet[eê]ncia|precat[oó]ria|autua[cç]|redistribu|distribu[ií]d|sigilo|cejusc|mandados?|alvar[aá]|tr[aâ]nsito em julgado|decurso|magistrad|desembargador|minist[eé]rio p[uú]blico|juntada|habeas|e-?carta|sae|siper|julgamento|ac[oó]rd[aã]o|senten[cç]a|despacho|minuta)\\b",
   "i",
 );
+// Assunto de dinheiro, diário, comida ou agenda nunca vai para os manuais sem o prefixo "manual:".
+const PESSOAL = /\b(gast|pagu|pagar|pago|dinheiro|fatura|conta|cart[aã]o|pix|reais|r\$|comprar|compra|sal[aá]rio|vale|vr|meta|humor|di[aá]rio|comi|peso|treino|lembrete|agenda|consulta|m[eé]dico|dentista)/i;
+
 
 /** "manual: …", "manual …", "pje: …", "📘 …" → a pergunta; senão null. */
 export function perguntaManual(msg: string): string | null {
@@ -78,7 +82,7 @@ export function perguntaManual(msg: string): string | null {
   // Sem prefixo: fala de PJe e é pergunta → também vai (23/12: "Onde agendo a perícia no PJe?" caiu na conversa, que leu "agenda").
   const t = msg.trim();
   const pergunta = /\?\s*$/.test(t) || /^(como|onde|qual|quais|quando|quem|o que|por ?que|pq|d[aá] pra|tem como|pode|preciso|consigo)\b/i.test(t);
-  if (t.length >= 12 && pergunta && TRABALHO.test(t)) return t;
+  if (t.length >= 12 && pergunta && TRABALHO.test(t) && !PESSOAL.test(t)) return t;
   return null;
 }
 
