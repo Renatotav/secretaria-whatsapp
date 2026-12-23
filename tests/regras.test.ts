@@ -1314,6 +1314,9 @@ test("WhatsApp: 'manual: …' / 'pje: …' / '📘 …' vira pergunta para os ma
   assert.equal(perguntaManual("pje: o que é aguardar decurso de prazo"), "o que é aguardar decurso de prazo");
   assert.equal(perguntaManual("📘 tamanho máximo do PDF"), "tamanho máximo do PDF");
   assert.equal(perguntaManual("pje caiu hoje de manhã"), null);
+  assert.equal(perguntaManual("Onde agendo a perícia no PJe? Em qual tarefa?"), "Onde agendo a perícia no PJe? Em qual tarefa?");
+  assert.equal(perguntaManual("como juntar petição no pje"), "como juntar petição no pje");
+  assert.equal(perguntaManual("onde agendo o dentista?"), null);
   assert.equal(perguntaManual("gastei 20 no mercado"), null);
 });
 
@@ -1342,4 +1345,17 @@ test("Manuais: 🔗 não confunde 1º/2º grau nem internos/externos", async () 
   ], mapa);
   assert.match(out, /: L1\n/);
   assert.doesNotMatch(out, /L2|L1I/);
+});
+
+test("Busca: regra do mesmo material entra junto (condição 'só vale se…')", async () => {
+  const { buscarManuais } = await import("../src/lib/busca-manuais");
+  const T = (nota: string, tipo: string, texto: string, i: number) => ({ id: `${nota}#${tipo}-${i}`, base: "pjebot", nota, manual: nota, arquivo: `${nota}.pdf`, tipo, paginas: [1], titulo: tipo, texto }) as any;
+  const trechos = [
+    ...Array.from({ length: 8 }, (_, i) => T("alterar", "pergunta", "Como alterar a competência? Use a transição alterar competência.", i)),
+    T("alterar", "regra", "Regras: alterar competência só em unidade com mais de uma competência.", 99),
+    T("outro", "regra", "Regras de prazo em dobro.", 98),
+  ];
+  const r = buscarManuais("como alterar a competência", trechos, 6);
+  assert.ok(r.some((a) => a.trecho.id === "alterar#regra-99"));
+  assert.ok(!r.some((a) => a.trecho.id === "outro#regra-98"));
 });

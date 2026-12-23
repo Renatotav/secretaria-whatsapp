@@ -68,7 +68,11 @@ async function describeTicket(rawId: string): Promise<string> {
 /** "manual: …", "manual …", "pje: …", "📘 …" → a pergunta; senão null. */
 export function perguntaManual(msg: string): string | null {
   const m = msg.match(/^\s*(?:📘\s*|(?:manual|manuais|pje)\s*[:,\-–]\s*|(?:manual|manuais)\s+)([\s\S]{8,})$/i);
-  return m ? m[1].trim() : null;
+  if (m) return m[1].trim();
+  // Sem prefixo: fala de PJe e é pergunta → também vai (23/12: "Onde agendo a perícia no PJe?" caiu na conversa, que leu "agenda").
+  const t = msg.trim();
+  if (/\bpje\b/i.test(t) && t.length >= 12 && (/\?\s*$/.test(t) || /^(como|onde|qual|quais|quando|quem|o que|por ?que|pq|d[aá] pra|tem como|pode)\b/i.test(t))) return t;
+  return null;
 }
 
 export async function applyWorkCommand(text: string): Promise<string | null> {

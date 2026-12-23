@@ -90,6 +90,7 @@ const SINONIMOS: [RegExp, string][] = [
   [/\bquant\w* desembargador|\bnumero de desembargador/, " composto desembargadores escolhidos sede jurisdicao "],
   // "alterar a competência" = transição "Alterar competência no mesmo Órgão Julgador" (teste 23/12: perdia para declínio no plantão).
   [/\balter\w* (a |da )?competencia\b/, " alterar competencia mesmo orgao julgador "],
+  [/\bvincul\w*/, " vincular vinculacao cadastrar cadastro "],
   // O manual escreve "MP"; o usuário, "ministério público" ou "promotor" (13/11).
   [/\bministerio publico\b|\bpromotor/, " mp "],
   // "a vara não consegue movimentar" = processo esperando o plantão devolver (13/11).
@@ -219,7 +220,12 @@ export function buscarManuais(pergunta: string, trechos: Trecho[], k = 6): Achad
   // Divergência do manual sobre uma página que veio na busca vai junto, senão a IA afirma as duas versões como certas (13/11).
   const mesmaPagina = (t: Trecho) => top.some((a) => a.trecho.arquivo === t.arquivo && a.trecho.paginas.some((p) => t.paginas.includes(p)));
   const incertos = res.filter((a) => a.trecho.tipo === "incerto" && !top.includes(a) && mesmaPagina(a.trecho)).slice(0, 2);
-  return [...top, ...incertos, ...casos];
+  // Regras dos materiais dos 10 primeiros vão junto (o PJeBot tem o mesmo material em 2 notas): é onde ficam os "só vale se…" que a pergunta curta não puxa
+  // (teste PJeBot × nosso, 23/12: "só em unidade com mais de uma competência" ficava de fora).
+  const notas = new Set(res.slice(0, 10).map((a) => a.trecho.nota));
+  const regras = res.filter((a) => a.trecho.tipo === "regra" && notas.has(a.trecho.nota) && !top.includes(a));
+  const umaPorNota = regras.filter((a, i) => regras.findIndex((b) => b.trecho.nota === a.trecho.nota) === i).slice(0, 2);
+  return [...top, ...incertos, ...umaPorNota, ...casos];
 }
 
 /** Só os Redmines resolvidos mais parecidos com o texto (modelo para abrir Redmine novo). */
