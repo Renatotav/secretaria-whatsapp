@@ -1391,3 +1391,30 @@ test("WhatsApp: pergunta pessoal (dinheiro, diário, agenda) não vai para os ma
   for (const f of ["como juntar dinheiro pra viagem?", "quanto paguei ao advogado?", "qual a movimentação da conta esse mês?", "posso pagar a remessa do aliexpress?", "como foi a audiência do meu irmão?", "quanto gastei com o juiz de paz?", "qual o protocolo do pedido da shopee?", "preciso pagar a certidão do cartório?", "como tá meu humor essa semana?", "quanto gastei em dezembro?", "posso comprar o tênis?", "hoje foi cansativo, muito processo pra analisar", "o que comi ontem?", "qual a competência da fatura de janeiro?", "qual a próxima consulta na agenda?", "como tá a meta da reserva?"]) assert.equal(perguntaManual(f), null, f);
   for (const f of ["O processo foi distribuído errado no 1º grau. Como remeto por declínio de competência?", "Onde agendo a perícia no PJe? Em qual tarefa?", "como juntar a petição de habilitação?", "Como faço o recebimento de carta precatória?", "Quais são os níveis de sigilo?", "Como cadastrar uma sessão de julgamento virtual no 2º grau?", "Como intimar o Ministério Público no 1º grau?", "Como encaminhar um processo ao CEJUSC?", "Como redistribuir o processo ao juiz da instrução?", "como gerar certidão de trânsito em julgado?", "o que significa a tarefa aguardar decurso de prazo?", "Como alterar a competência no 1º grau?"]) assert.ok(perguntaManual(f), f);
 });
+
+test("E-mails do CATI (Duet): data, eventos e o que grava", async () => {
+  const { lerQuando, lerEvento, mudancasDoEvento, temNovaInfo } = await import("../src/lib/work-email");
+  assert.equal(lerQuando("24/12/2026 11:22")?.toISOString(), "2026-12-24T14:22:00.000Z"); // Brasília → UTC
+  assert.equal(lerQuando("24/12/2099 11:22"), null); // futuro
+  assert.equal(lerQuando("ontem"), null);
+  const ev = lerEvento({ numero: "ref.2240931", tipo: "mais informacoes", quando: "24/12/2026 11:22", quem: "usuario" });
+  assert.ok(typeof ev !== "string" && ev.numero === "2240931" && ev.tipo === "mais_informacoes");
+  assert.equal(typeof lerEvento({ numero: "abc", tipo: "designado", quando: "24/12/2026 11:00" }), "string");
+  const vazio = { receivedAt: null, openedAt: null, designadoAt: null, minhaInfoAt: null, usuarioInfoAt: null };
+  const d = new Date("2026-12-24T14:00:00Z");
+  const des = { numero: "2240931", tipo: "designado" as const, quando: d, quem: "usuario" as const };
+  assert.deepEqual(mudancasDoEvento(des, vazio), { designadoAt: d, receivedAt: d });
+  // "chegou" editado à mão (diferente da abertura) fica
+  const editado = { ...vazio, openedAt: new Date("2026-12-20T15:00:00Z"), receivedAt: new Date("2026-12-22T15:00:00Z") };
+  assert.deepEqual(mudancasDoEvento(des, editado), { designadoAt: d });
+  // "chegou" = abertura (padrão da planilha) vira o dia do designado
+  const padrao = { ...vazio, openedAt: new Date("2026-12-20T15:00:00Z"), receivedAt: new Date("2026-12-20T15:00:00Z") };
+  assert.deepEqual(mudancasDoEvento(des, padrao), { designadoAt: d, receivedAt: d });
+  // repetir o mesmo e-mail não muda nada
+  assert.deepEqual(mudancasDoEvento(des, { ...vazio, designadoAt: d, receivedAt: d }), {});
+  const usu = { numero: "2240931", tipo: "mais_informacoes" as const, quando: d, quem: "usuario" as const };
+  assert.deepEqual(mudancasDoEvento(usu, vazio), { usuarioInfoAt: d });
+  assert.deepEqual(mudancasDoEvento({ ...usu, quem: "renato" }, vazio), { minhaInfoAt: d });
+  assert.equal(temNovaInfo({ usuarioInfoAt: d, minhaInfoAt: null }), true);
+  assert.equal(temNovaInfo({ usuarioInfoAt: d, minhaInfoAt: new Date(+d + 60e3) }), false); // ele respondeu depois
+});

@@ -8,8 +8,9 @@ import { alertsFor, classificaPlanilha, redminesParados, statusDaPlanilha } from
 import { sheetStatusText } from "./work-import";
 import { scooterStatus } from "./scooter";
 import { upsertWorkTicket, workStats } from "./work";
+import { aplicarEventosEmail } from "./work-email";
 
-// Ferramentas da secretária para o app do Claude (conector MCP, quase tudo só leitura; sincronizar_planilha grava na Central;
+// Ferramentas da secretária para o app do Claude (conector MCP, quase tudo só leitura; sincronizar_planilha e email_do_chamado gravam na Central;
 // a única exceção é avisar o dono no WhatsApp, em conferir_planilha).
 // Chamados: só o que já está mascarado (CPF/telefone/e-mail saem ao gravar).
 
@@ -167,6 +168,36 @@ export const FERRAMENTAS: Ferramenta[] = [
         erros.length ? `Erros: ${erros.slice(0, 10).join("; ")}` : "",
       ].filter(Boolean).join("\n");
     },
+    escreve: true,
+  },
+  {
+    name: "email_do_chamado",
+    description:
+      "Leva para a Central o que os e-mails do CATI no Outlook do Renato dizem, para ele ver na extensão quem escreveu por último. Mande SÓ número, tipo, data/hora e quem: NUNCA o texto do e-mail (tem CPF, telefone e e-mail do usuário). " +
+      "Tipos: 'designado' (assunto 'Um incidente (ref.N) foi designado a você') e 'mais_informacoes' (assunto 'Chamado Nº: ref.N recebeu mais informações'). " +
+      "quem (só em mais_informacoes): 'renato' se o bloco 'Descrição das informações adicionadas' tem a identificação 'Equipe de Suporte do PJe'; senão 'usuario'. " +
+      "Repetir o mesmo e-mail não muda nada. Nunca fecha, reabre nem apaga chamado. Use gravar=false para conferir antes.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        eventos: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              numero: { type: "string", description: "Número do chamado (ex.: 2240931; 'ref.' é ignorado)" },
+              tipo: { type: "string", enum: ["designado", "mais_informacoes"] },
+              quando: { type: "string", description: "Data e hora do e-mail, horário de Brasília: dd/mm/aaaa hh:mm" },
+              quem: { type: "string", enum: ["renato", "usuario"], description: "Só em mais_informacoes" },
+            },
+            required: ["numero", "tipo", "quando"],
+          },
+        },
+        gravar: { type: "boolean", description: "true = grava; false = só mostra" },
+      },
+      required: ["eventos", "gravar"],
+    },
+    run: async (a) => aplicarEventosEmail((Array.isArray(a.eventos) ? a.eventos : []) as Args[], a.gravar === true),
     escreve: true,
   },
   {

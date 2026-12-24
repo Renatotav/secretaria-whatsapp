@@ -381,6 +381,12 @@ model WorkTicket {
   redmineChangedAt DateTime?
   /// Última movimentação do chamado na fila do 3N (escala, tela "Chamados Redmine").
   escalaMovedAt    DateTime?
+  /// E-mails do CATI lidos pelo Duet (email_do_chamado, 24/12): último "designado a você".
+  designadoAt      DateTime?
+  /// Último "recebeu mais informações" escrito por ele (texto com a identificação do Suporte do PJe).
+  minhaInfoAt      DateTime?
+  /// Último "recebeu mais informações" escrito por outra pessoa (usuário): acende o 📩 na extensão.
+  usuarioInfoAt    DateTime?
   /// "nº|situação" do Redmine quando ele mandou "encaminhar de novo": o aviso de conferir só volta se o Redmine mudar.
   redmineAck  String    @default("")
   /// Anotações livres dele no painel (CPF mascarado). Nenhuma importação mexe aqui.

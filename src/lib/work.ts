@@ -71,7 +71,7 @@ export async function queueSplit(): Promise<{ naFila: number; no3n: number; ence
   return { naFila, no3n, encerrarAqui };
 }
 
-export async function upsertWorkTicket(input: WorkTicketInput, source: "painel" | "extensao" | "whatsapp" | "escala" | "planilha") {
+export async function upsertWorkTicket(input: WorkTicketInput, source: "painel" | "extensao" | "whatsapp" | "escala" | "planilha" | "email") {
   const ticketId = normalizeTicketId(input.ticketId);
   if (!/^[A-Z]?\d{6,9}$/.test(ticketId)) throw new Error("Número de chamado inválido");
   let status = WORK_STATUSES.includes(input.status as WorkStatus) ? (input.status as WorkStatus) : undefined;
