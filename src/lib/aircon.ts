@@ -19,6 +19,8 @@ type Cfg = {
   expiredWarned?: boolean;
   /** Quando a Samsung recusou por cota (HTTP 402/429): bloqueio temporário, a chave está ok (18/12/2026). */
   quotaAt?: string;
+  /** Última tentativa durante o bloqueio: tenta de novo só a cada 6 h (tentar toda hora pode manter o bloqueio; 26/12/2026). */
+  quotaTry?: string;
   /** Contas da Enel (casa toda), do print do site: referência "AAAA-MM", kWh e R$. */
   enel?: { ref: string; kwh: number; valor: number }[];
   /**
@@ -60,6 +62,8 @@ async function st(path: string, token: string) {
   if (!res.ok) throw new Error(`SmartThings HTTP ${res.status}`);
   return res.json();
 }
+
+const QUOTA_ESPERA = 6 * 3600_000;
 
 const OAUTH_TOKEN = "https://api.smartthings.com/oauth/token";
 const ESCOPO = ["r:devices:*", "r:locations:*"];
@@ -144,6 +148,7 @@ export async function airconOauthFinish(code: string, state: string): Promise<bo
 export async function readAircon(): Promise<{ ok: true } | { ok: false; expired: boolean; error?: string }> {
   const c = await cfg();
   if (!c.token && !c.oauth?.refresh) return { ok: false, expired: false, error: "sem chave" };
+  if (c.quotaAt && Date.now() - Date.parse(c.quotaTry ?? c.quotaAt) < QUOTA_ESPERA) return { ok: false, expired: false, error: "a Samsung bloqueou por excesso de chamadas" };
   try {
     const token = (await chaveAtual(c))!;
     if (!c.deviceId) {
@@ -162,12 +167,13 @@ export async function readAircon(): Promise<{ ok: true } | { ok: false; expired:
     c.last = { at: new Date().toISOString(), wh: v.energy, w: typeof v.power === "number" ? v.power : null };
     c.expiredWarned = false;
     delete c.quotaAt;
+    delete c.quotaTry;
     await save(c);
     return { ok: true };
   } catch (e) {
     const expired = !!(e as { expired?: boolean }).expired;
     if (expired) await save({ ...c, expiredWarned: true });
-    else if ((e as { quota?: boolean }).quota) await save({ ...c, quotaAt: c.quotaAt ?? new Date().toISOString() });
+    else if ((e as { quota?: boolean }).quota) await save({ ...c, quotaAt: c.quotaAt ?? new Date().toISOString(), quotaTry: new Date().toISOString() });
     return { ok: false, expired, error: e instanceof Error ? e.message : String(e) };
   }
 }
@@ -190,13 +196,19 @@ export async function airconTick(): Promise<string | null> {
   return null;
 }
 
+/** "01:25" se foi hoje; "18/12 01:25" se foi antes (o aviso parecia de hoje com 8 dias de bloqueio). */
+const desdeBRT = (iso: string) => {
+  const b = new Date(Date.parse(iso) - 3 * 3600_000).toISOString();
+  return b.slice(0, 10) === brtDay() ? b.slice(11, 16) : `${b.slice(8, 10)}/${b.slice(5, 7)} ${b.slice(11, 16)}`;
+};
+
 /** Sinal da chave do SmartThings para a tela 🚦 Saúde e o "como está o sistema?". */
 export async function airconKeyHealth(): Promise<{ nivel: "ok" | "atencao" | "problema"; titulo: string; detalhe: string }> {
   const c = await cfg();
   const titulo = "Chave do ar (SmartThings)";
   if (!c.token && !c.oauth?.refresh) return { nivel: "atencao", titulo, detalhe: "sem chave — cole uma no WhatsApp" };
   if (c.quotaAt && !c.expiredWarned)
-    return { nivel: "atencao", titulo, detalhe: `a Samsung bloqueou por excesso de chamadas desde ${new Date(new Date(c.quotaAt).getTime() - 3 * 3600_000).toISOString().slice(11, 16)} — volta sozinha; a chave está ok` };
+    return { nivel: "atencao", titulo, detalhe: `a Samsung bloqueou por excesso de chamadas desde ${desdeBRT(c.quotaAt)} — tento de novo a cada 6 h; a chave está ok` };
   if (c.expiredWarned) return { nivel: "problema", titulo, detalhe: c.oauth ? "a permanente caiu — toque em Autorizar na Samsung na aba Ar" : "venceu — gere em account.smartthings.com/tokens e cole só a chave no WhatsApp" };
   const h = c.last ? Math.round((Date.now() - new Date(c.last.at).getTime()) / 3600_000) : null;
   return h != null && h > 3
