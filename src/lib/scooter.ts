@@ -214,7 +214,34 @@ export async function recordCharge(c: { kwh: number | null; odo?: number | null;
     saved.odo == null && "💡 Me manda o ODO de agora (ex: *scooter 43 km*) para eu contar os km desde esta carga.",
     usedLast && `💡 Usei o último ODO que você mandou (${fmt(odo!, 1)} km). Se rodou depois disso, responda *scooter corrigir X km*.`,
   ].filter(Boolean);
-  return `${head}${tips.length ? `\n${tips.join("\n")}` : ""}\n\n${await scooterStatus(true)}`;
+  // Régua: compara a energia da carga com os km desde a carga anterior.
+  let regua = "";
+  if (saved.kwh != null) {
+    const cargas = await prisma.scooterLog.findMany({ where: { kind: "carga" }, orderBy: { at: "asc" } });
+    const i = cargas.findIndex((x) => x.id === saved.id), prev = i > 0 ? cargas[i - 1] : null;
+    const cal = calibrarParada(cargas);
+    const ciclos = cargas.slice(1).flatMap((b, j) => (b.kwh && b.odo != null && cargas[j].odo != null && b.odo > cargas[j].odo! ? [{ km: b.odo - cargas[j].odo!, kwh: b.kwh }] : []));
+    const whKm = cal && cal.whKm > 0 ? cal.whKm : ciclos.length ? (ciclos.reduce((t, c) => t + c.kwh, 0) * 1000) / ciclos.reduce((t, c) => t + c.km, 0) : 0;
+    regua = linhaReguaCarga(saved.kwh, whKm, prev?.odo != null && saved.odo != null ? saved.odo - prev.odo : null, prev ? (saved.at.getTime() - prev.at.getTime()) / 86_400_000 : 0);
+  }
+  return `${head}${regua ? `\n${regua}` : ""}${tips.length ? `\n${tips.join("\n")}` : ""}\n\n${await scooterStatus(true)}`;
+}
+
+/**
+ * Régua da carga (26/12/2026, pedido dele): a energia que a tomada mediu, em km de uso
+ * (Wh/km na tomada), comparada com os km que o ODO diz desde a carga anterior. A parte
+ * "a mais" é o gasto parada (ou km sem anotar): é o que ajuda a separar os dois na conta.
+ */
+export function linhaReguaCarga(kwh: number, whKmTomada: number, kmRodados: number | null, dias: number): string {
+  if (!(whKmTomada > 0)) return "";
+  const km = (kwh * 1000) / whKmTomada;
+  const base = `📏 Essa carga equivale a ~${fmt(km, 0)} km de uso (${fmt(whKmTomada, 0)} Wh/km na tomada)`;
+  if (kmRodados == null || kmRodados < 0) return `${base}.`;
+  const sobra = km - kmRodados;
+  if (sobra < -Math.max(3, kmRodados * 0.15))
+    return `${base}, mas o ODO diz ${fmt(kmRodados, 0)} km: entrou menos energia que o normal. Confere se o ODO está certo ou se a carga terminou cedo.`;
+  const porDia = dias > 0 ? (Math.max(0, sobra) * whKmTomada) / dias : 0;
+  return `${base}; o ODO diz ${fmt(kmRodados, 0)} km em ${fmt(dias, 0)} dia(s). ${sobra > Math.max(3, kmRodados * 0.15) ? `Os ~${fmt(sobra, 0)} km a mais foram gasto parada (~${fmt(porDia, 0)} Wh/dia) ou km sem anotar.` : "Bateu com o que rodou."}`;
 }
 
 async function lastOdo(): Promise<number | null> {

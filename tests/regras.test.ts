@@ -13,7 +13,7 @@ import { brl } from "../src/lib/format";
 import { analisarPadroes } from "../src/lib/padroes";
 import { sqlSeguro } from "../src/lib/assistant-chat";
 import { kwhPorDia, spentSince } from "../src/lib/aircon";
-import { calibrarParada, corrigeOdo, linhaCalibracao } from "../src/lib/scooter";
+import { calibrarParada, corrigeOdo, linhaCalibracao, linhaReguaCarga } from "../src/lib/scooter";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -1417,4 +1417,14 @@ test("E-mails do CATI (Duet): data, eventos e o que grava", async () => {
   assert.deepEqual(mudancasDoEvento({ ...usu, quem: "renato" }, vazio), { minhaInfoAt: d });
   assert.equal(temNovaInfo({ usuarioInfoAt: d, minhaInfoAt: null }), true);
   assert.equal(temNovaInfo({ usuarioInfoAt: d, minhaInfoAt: new Date(+d + 60e3) }), false); // ele respondeu depois
+});
+
+test("régua da carga da scooter: energia da tomada em km × ODO", () => {
+  // 26/12/2026: 0,696 kWh, 17 km em 8,6 dias, ~36 Wh/km → ~19 km: bateu.
+  assert.match(linhaReguaCarga(0.696, 36.1, 17, 8.6), /~19 km.*Bateu/);
+  // Muito mais energia que os km: sobra vira gasto parada (ou km sem anotar).
+  assert.match(linhaReguaCarga(1.595, 36.1, 27, 9.8), /~44 km.*~17 km a mais.*~63 Wh\/dia/);
+  // Menos energia que os km pedem: ODO errado ou carga que parou cedo.
+  assert.match(linhaReguaCarga(0.5, 36, 30, 5), /entrou menos energia/);
+  assert.equal(linhaReguaCarga(1, 0, 10, 3), "");
 });
