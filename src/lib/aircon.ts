@@ -208,7 +208,8 @@ export async function airconKeyHealth(): Promise<{ nivel: "ok" | "atencao" | "pr
   const titulo = "Chave do ar (SmartThings)";
   if (!c.token && !c.oauth?.refresh) return { nivel: "atencao", titulo, detalhe: "sem chave — cole uma no WhatsApp" };
   if (c.quotaAt && !c.expiredWarned)
-    return { nivel: "atencao", titulo, detalhe: `a Samsung bloqueou por excesso de chamadas desde ${desdeBRT(c.quotaAt)} — tento de novo a cada 6 h; a chave está ok` };
+    // Nada para ele fazer (a chave está ok e o contador é total: o gasto não se perde) → verde, só informa (26/12/2026).
+    return { nivel: "ok", titulo, detalhe: `sem leitura desde ${desdeBRT(c.quotaAt)}: a Samsung bloqueou a conta; tento sozinha a cada 6 h e o gasto não se perde` };
   if (c.expiredWarned) return { nivel: "problema", titulo, detalhe: c.oauth ? "a permanente caiu — toque em Autorizar na Samsung na aba Ar" : "venceu — gere em account.smartthings.com/tokens e cole só a chave no WhatsApp" };
   const h = c.last ? Math.round((Date.now() - new Date(c.last.at).getTime()) / 3600_000) : null;
   return h != null && h > 3
